@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>מעקב מחירים, מוצרים, ספקים וחובות — בדק בית ויזגאן</title>
+  <title>מעקב מחירים, מוצרים, ספקים וחובות (V2) — בדק בית ויזגאן</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -41,7 +41,7 @@
     }
 
     .header-inner {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
@@ -65,9 +65,10 @@
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
+      align-items: center;
     }
 
-    button {
+    button, .file-label {
       font-family: inherit;
       cursor: pointer;
       border: 1px solid var(--border);
@@ -78,13 +79,16 @@
       font-size: 0.9rem;
       font-weight: 600;
       transition: 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
-    button:hover {
+    button:hover, .file-label:hover {
       border-color: var(--accent);
     }
 
-    button.primary {
+    button.primary, .file-label.primary {
       background: var(--accent);
       color: #082f49;
       border-color: var(--accent);
@@ -96,10 +100,16 @@
       border-color: var(--accent-2);
     }
 
+    button.danger {
+      background: rgba(248, 113, 113, 0.15);
+      color: var(--danger);
+      border-color: rgba(248, 113, 113, 0.4);
+    }
+
     main {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 20px auto;
-      padding: 0 16px 48px;
+      padding: 0 16px 56px;
     }
 
     .tabs {
@@ -123,9 +133,9 @@
       margin-bottom: 18px;
     }
 
-    .grid-2 {
+    .grid-3 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 14px;
     }
 
@@ -175,7 +185,7 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 760px;
+      min-width: 820px;
     }
 
     th, td {
@@ -206,20 +216,20 @@
       font-weight: 700;
     }
 
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-    }
-
     .help {
       font-size: 0.84rem;
       color: var(--muted);
       margin-top: 6px;
+    }
+
+    .status-msg {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--text);
+      font-size: 0.88rem;
     }
 
     .hidden {
@@ -232,60 +242,74 @@
     <div class="header-inner">
       <div>
         <h1>מעקב מחירים, מוצרים, ספקים וחובות — בדק בית ויזגאן</h1>
-        <div class="subtitle">תצוגה ברורה בעברית (RTL), הפרדת מק״טים ומספרים (LTR) ודף נפרד לכל המוצרים והמחירים</div>
+        <div class="subtitle">העלאת קבצים רבים מכל הספקים (CSV, TXT, JSON, HTML או הדבקת טקסט), עברית תקנית RTL ודף מוצרים נפרד</div>
       </div>
       <div class="toolbar">
+        <label class="file-label primary" for="multi-file-input">
+          העלאת קבצים מרובים
+        </label>
+        <input id="multi-file-input" type="file" multiple accept=".csv,.txt,.json,.html,.htm,.tsv" class="hidden" onchange="handleMultiFileUpload(event)" />
         <button class="success" onclick="openStandaloneCatalog()">פתח דף מוצרים ומחירים נפרד</button>
-        <button onclick="exportCatalogCSV()">ייצוא מוצרים ומחירים (CSV)</button>
+        <button onclick="exportCatalogCSV()">ייצוא כל המוצרים (CSV)</button>
+        <button class="danger" onclick="resetAllData()">איפוס רשימה</button>
       </div>
     </div>
   </header>
 
   <main>
     <div class="tabs">
-      <button class="tab-btn active" data-tab="scan" onclick="switchTab('scan')">סריקה והדבקת מסמך</button>
+      <button class="tab-btn active" data-tab="scan" onclick="switchTab('scan')">העלאת מסמכים וסריקה</button>
       <button class="tab-btn" data-tab="catalog" onclick="switchTab('catalog')">כל המוצרים והמחירים</button>
-      <button class="tab-btn" data-tab="debts" onclick="switchTab('debts')">חובות וזיכויים ספקים</button>
+      <button class="tab-btn" data-tab="suppliers" onclick="switchTab('suppliers')">סיכום לפי ספק ומסמך</button>
     </div>
 
-    <!-- לשונית 1: סריקה והדבקת מסמך -->
+    <!-- לשונית 1: העלאת מסמכים רבים והדבקה -->
     <section id="tab-scan" class="card">
-      <h2>סריקה והדבקת טקסט חשבונית / זיכוי</h2>
-      <p class="help">הדבק כאן טקסט מתוך חשבונית או חשבונית מס זיכוי (כמו סמיט טולס / Hunter) או טען דוגמה לבדיקה. המערכת מנקה היפוכי כיווניות ומפרידה בין תיאור מוצר בעברית לבין מק״ט, כמות ומחיר.</p>
+      <h2>העלאת מסמכים מרובים מכל הספקים</h2>
+      <p class="help">
+        אפשר לבחור כמה קבצים בבת אחת (למשל קבצי CSV / TXT / JSON / HTML של ספקים שונים), או להדביק טקסט של חשבונית / הצעת מחיר / זיכוי ולהוסיף לרשימה הכוללת.
+      </p>
 
-      <div class="grid-2" style="margin-bottom: 12px;">
+      <div class="grid-3" style="margin-bottom: 12px;">
         <div>
-          <label for="supplier-name">שם ספק</label>
-          <input id="supplier-name" type="text" value="סמיט טולס סחר בע״מ (Hunter)" class="rtl-iso" />
+          <label for="supplier-name">שם ספק (ברירת מחדל אם לא מצוין בשורה)</label>
+          <input id="supplier-name" type="text" placeholder="למשל: סמיט טולס / סיגנט / אינטל / פתיה" class="rtl-iso" />
         </div>
         <div>
-          <label for="doc-number">מספר מסמך / חשבונית זיכוי</label>
-          <input id="doc-number" type="text" value="297206" class="ltr" />
+          <label for="doc-number">מספר מסמך / חשבונית / הצעה</label>
+          <input id="doc-number" type="text" placeholder="למשל: 297206" class="ltr" />
+        </div>
+        <div>
+          <label for="doc-date">תאריך מסמך</label>
+          <input id="doc-date" type="text" value="2026-11-28" class="ltr" />
         </div>
       </div>
 
-      <label for="raw-text">טקסט גולמי מהמסמך</label>
-      <textarea id="raw-text" class="rtl-iso" placeholder="הדבק כאן שורות מתוך החשבונית או הזיכוי..."></textarea>
+      <label for="raw-text">הדבקת טקסט או שורות מכל ספק</label>
+      <textarea id="raw-text" class="rtl-iso" placeholder="הדבק כאן שורות מתוך מסמך (מופרדות ב-|, טאב, פסיק או שורה לכל פריט)..."></textarea>
 
       <div class="toolbar" style="margin-top: 12px;">
-        <button class="primary" onclick="parseInvoiceText()">עבד שורות והעבר לטבלה</button>
-        <button onclick="loadSampleCreditMemo()">טען דוגמת זיכוי סמיט טולס</button>
-        <button onclick="clearRawText()">נקה טקסט</button>
+        <button class="primary" onclick="parseInvoiceText()">הוסף שורות לרשימה הכוללת</button>
+        <button onclick="addManualRow()">+ הוסף שורה ידנית ריקה</button>
+        <button onclick="clearRawText()">נקה תיבת טקסט</button>
       </div>
 
+      <div id="status-box" class="status-msg hidden"></div>
+
       <div style="margin-top: 20px;">
-        <h3>שורות שזוהו במסמך הנוכחי</h3>
+        <h3>כל השורות שנטענו עד כה (<span id="items-count" class="ltr">0</span> פריטים)</h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
+                <th>ספק</th>
+                <th>מסמך</th>
                 <th>תיאור מוצר</th>
-                <th>קוד פריט / מק״ט</th>
-                <th>ברקוד</th>
+                <th>מק״ט / ברקוד</th>
                 <th>כמות</th>
                 <th>מחיר יח׳ (₪)</th>
                 <th>סה״כ (₪)</th>
-                <th>פעולה</th>
+                <th>מחיקה</th>
               </tr>
             </thead>
             <tbody id="parsed-rows-body"></tbody>
@@ -296,13 +320,16 @@
 
     <!-- לשונית 2: כל המוצרים והמחירים -->
     <section id="tab-catalog" class="card hidden">
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px;">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px;">
         <div>
-          <h2 style="margin:0;">כל המוצרים והמחירים</h2>
-          <div class="help">רשימה מרווחת וברורה עם תיאור מוצר מלא בעברית ונתונים מספריים מבודדים</div>
+          <h2 style="margin:0;">כל המוצרים והמחירים — כל הספקים</h2>
+          <div class="help">סינון לפי ספק, חיפוש חופשי בתיאור המוצר או במק״ט, ופתיחה בדף נפרד</div>
         </div>
-        <div style="min-width: 240px;">
-          <input id="search-catalog" type="text" placeholder="חיפוש לפי תיאור, מק״ט או ספק..." oninput="renderCatalog()" />
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+          <select id="filter-supplier" onchange="renderCatalog()" style="min-width:190px;">
+            <option value="">כל הספקים</option>
+          </select>
+          <input id="search-catalog" type="text" placeholder="חיפוש מוצר, מק״ט או ספק..." oninput="renderCatalog()" style="min-width:230px;" />
         </div>
       </div>
 
@@ -311,11 +338,12 @@
           <thead>
             <tr>
               <th>ספק</th>
+              <th>מסמך</th>
               <th>תיאור מוצר</th>
-              <th>מק״ט / קוד</th>
-              <th>כמות אחרונה</th>
+              <th>מק״ט / ברקוד</th>
+              <th>כמות</th>
               <th>מחיר יחידה (₪)</th>
-              <th>סה״כ שורה (₪)</th>
+              <th>סה״כ (₪)</th>
             </tr>
           </thead>
           <tbody id="catalog-body"></tbody>
@@ -323,38 +351,30 @@
       </div>
     </section>
 
-    <!-- לשונית 3: חובות וזיכויים ספקים -->
-    <section id="tab-debts" class="card hidden">
-      <h2>סיכום חובות וזיכויים לפי מסמך</h2>
+    <!-- לשונית 3: סיכום לפי ספק ומסמך -->
+    <section id="tab-suppliers" class="card hidden">
+      <h2>סיכום מסמכים, זיכויים וחובות לפי ספק</h2>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>מסמך</th>
               <th>ספק</th>
-              <th>מספר פריטים</th>
+              <th>מסמך</th>
+              <th>תאריך</th>
+              <th>מספר שורות</th>
               <th>סה״כ לפני מע״מ (₪)</th>
               <th>מע״מ 18% (₪)</th>
               <th>סה״כ כולל מע״מ (₪)</th>
             </tr>
           </thead>
-          <tbody id="debts-body"></tbody>
+          <tbody id="suppliers-body"></tbody>
         </table>
       </div>
     </section>
   </main>
 
   <script>
-    const STORAGE_KEY = "vaizgan_price_tracker_v1";
-
-    const DEFAULT_ITEMS = [
-      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 8 מ"מ', code: "120131-011", barcode: "7291057089008", qty: 5, unitPrice: 22.00, total: 110.00 },
-      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 8 מ"מ (זיכוי)', code: "120131-011", barcode: "7291057089008", qty: -5, unitPrice: 20.00, total: -100.00 },
-      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 6 מ"מ', code: "120131-009", barcode: "7291057088988", qty: 5, unitPrice: 16.00, total: 80.00 },
-      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 6 מ"מ (זיכוי)', code: "120131-009", barcode: "7291057088988", qty: -5, unitPrice: 14.00, total: -70.00 },
-      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 7 מ"מ', code: "120131-010", barcode: "7291057088995", qty: 5, unitPrice: 19.00, total: 94.97 },
-      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 7 מ"מ (זיכוי)', code: "120131-010", barcode: "7291057088995", qty: -5, unitPrice: 17.00, total: -84.97 }
-    ];
+    const STORAGE_KEY = "vaizgan_multi_supplier_tracker_v2";
 
     let state = loadState();
 
@@ -363,18 +383,29 @@
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+          if (Array.isArray(parsed.items)) {
             return parsed;
           }
         }
       } catch (_) {}
-      return { items: [...DEFAULT_ITEMS] };
+      return { items: [] };
     }
 
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (_) {}
+    }
+
+    function setStatus(msg) {
+      const box = document.getElementById("status-box");
+      if (!msg) {
+        box.classList.add("hidden");
+        box.textContent = "";
+        return;
+      }
+      box.classList.remove("hidden");
+      box.textContent = msg;
     }
 
     function cleanHebrewText(str) {
@@ -386,10 +417,9 @@
     }
 
     function parseNumber(val) {
-      if (typeof val === "number") return val;
+      if (typeof val === "number") return Number.isFinite(val) ? val : 0;
       if (!val) return 0;
-      const cleaned = String(val)
-        .replace(/[^\d.-]/g, "");
+      const cleaned = String(val).replace(/,/g, "").replace(/[^\d.-]/g, "");
       const num = parseFloat(cleaned);
       return Number.isNaN(num) ? 0 : num;
     }
@@ -404,95 +434,221 @@
       document.querySelectorAll(".tab-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.tab === tabName);
       });
-      ["scan", "catalog", "debts"].forEach(id => {
+      ["scan", "catalog", "suppliers"].forEach(id => {
         document.getElementById("tab-" + id).classList.toggle("hidden", id !== tabName);
       });
-      if (tabName === "catalog") renderCatalog();
-      if (tabName === "debts") renderDebts();
-    }
-
-    function loadSampleCreditMemo() {
-      document.getElementById("supplier-name").value = "סמיט טולס סחר בע״מ";
-      document.getElementById("doc-number").value = "297206";
-      document.getElementById("raw-text").value = [
-        '120131-011 | 7291057089008 | מקדח לכוסית ראש צלב 8 מ"מ | 5 | 22.00 | 110.00',
-        '120131-011 | 7291057089008 | מקדח לכוסית ראש צלב 8 מ"מ | -5 | 20.00 | -100.00',
-        '120131-009 | 7291057088988 | מקדח לכוסית ראש צלב 6 מ"מ | 5 | 16.00 | 80.00',
-        '120131-009 | 7291057088988 | מקדח לכוסית ראש צלב 6 מ"מ | -5 | 14.00 | -70.00',
-        '120131-010 | 7291057088995 | מקדח לכוסית ראש צלב 7 מ"מ | 5 | 19.00 | 94.97',
-        '120131-010 | 7291057088995 | מקדח לכוסית ראש צלב 7 מ"מ | -5 | 17.00 | -84.97'
-      ].join("\n");
-      parseInvoiceText();
+      if (tabName === "catalog") {
+        populateSupplierFilter();
+        renderCatalog();
+      }
+      if (tabName === "suppliers") {
+        renderSuppliers();
+      }
     }
 
     function clearRawText() {
       document.getElementById("raw-text").value = "";
     }
 
+    function addManualRow() {
+      const supplier = cleanHebrewText(document.getElementById("supplier-name").value) || "ספק חדש";
+      const doc = cleanHebrewText(document.getElementById("doc-number").value) || "";
+      const date = cleanHebrewText(document.getElementById("doc-date").value) || "";
+      state.items.unshift({
+        supplier,
+        doc,
+        date,
+        desc: "מוצר חדש",
+        code: "",
+        qty: 1,
+        unitPrice: 0,
+        total: 0
+      });
+      saveState();
+      renderAll();
+      setStatus("נוספה שורה חדשה לרשימה.");
+    }
+
+    function parseDelimitedLine(line, defaultSupplier, defaultDoc, defaultDate) {
+      const parts = line
+        .split(/[|	,;]+/)
+        .map(p => cleanHebrewText(p).replace(/^"+|"+$/g, ""))
+        .filter(Boolean);
+
+      if (parts.length >= 4) {
+        const nums = parts
+          .map((p, idx) => ({ idx, val: parseNumber(p), raw: p }))
+          .filter(x => /^[+-]?\d+(?:[.,]\d+)?$/.test(x.raw.replace(/₪/g, "").trim()));
+
+        const total = nums.length >= 1 ? nums[nums.length - 1].val : 0;
+        const unitPrice = nums.length >= 2 ? nums[nums.length - 2].val : 0;
+        const qty = nums.length >= 3 ? nums[nums.length - 3].val : 1;
+
+        const desc =
+          parts.find(p => /[א-ת]{2,}/.test(p)) ||
+          parts.find(p => /[A-Za-z]{2,}/.test(p) && !/^[A-Za-z0-9_-]{3,16}$/.test(p)) ||
+          parts[0];
+
+        const code =
+          parts.find(p => p !== desc && /^[A-Za-z0-9/_-]{3,}$/.test(p) && !/^[+-]?\d+(?:[.,]\d+)?$/.test(p)) ||
+          "";
+
+        const explicitSupplier =
+          parts.find(p => p !== desc && p !== code && /[א-ת]/.test(p) && !/^\d+$/.test(p) && parts.length >= 5) ||
+          defaultSupplier ||
+          "ספק כללי";
+
+        return {
+          supplier: explicitSupplier,
+          doc: defaultDoc || "",
+          date: defaultDate || "",
+          desc,
+          code,
+          qty,
+          unitPrice,
+          total: total !== 0 ? total : Number((qty * unitPrice).toFixed(2))
+        };
+      }
+
+      return {
+        supplier: defaultSupplier || "ספק כללי",
+        doc: defaultDoc || "",
+        date: defaultDate || "",
+        desc: cleanHebrewText(line),
+        code: "",
+        qty: 1,
+        unitPrice: 0,
+        total: 0
+      };
+    }
+
+    function ingestTextBlock(rawText, defaultSupplier, defaultDoc, defaultDate) {
+      const lines = String(rawText || "")
+        .split(/
+?
+/)
+        .map(l => l.trim())
+        .filter(Boolean);
+
+      if (!lines.length) return [];
+
+      const parsed = [];
+      for (const line of lines) {
+        if (/^(מק"ט|מק״ט|קוד פריט|תיאור מוצר|תאור מוצר|כמות|מחיר|סה"כ|סה״כ|ספק|מסמך)/i.test(cleanHebrewText(line))) {
+          continue;
+        }
+        parsed.push(parseDelimitedLine(line, defaultSupplier, defaultDoc, defaultDate));
+      }
+      return parsed;
+    }
+
     function parseInvoiceText() {
       const supplier = cleanHebrewText(document.getElementById("supplier-name").value) || "ספק כללי";
       const doc = cleanHebrewText(document.getElementById("doc-number").value) || "";
+      const date = cleanHebrewText(document.getElementById("doc-date").value) || "";
       const raw = document.getElementById("raw-text").value || "";
-      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
 
-      if (!lines.length) {
-        renderParsedRows();
+      const newlyParsed = ingestTextBlock(raw, supplier, doc, date);
+      if (!newlyParsed.length) {
+        setStatus("לא נמצאו שורות לעיבוד בתיבת הטקסט.");
         return;
-      }
-
-      const newlyParsed = [];
-
-      for (const line of lines) {
-        const parts = line.split(/[|\t]+/).map(p => cleanHebrewText(p)).filter(Boolean);
-        if (parts.length >= 4) {
-          const total = parseNumber(parts[parts.length - 1]);
-          const unitPrice = parseNumber(parts[parts.length - 2]);
-          const qty = parseNumber(parts[parts.length - 3]);
-          const desc = parts.find(p => /[א-ת]/.test(p)) || parts[0];
-          const code = parts.find(p => /^[A-Za-z0-9-]{4,}$/.test(p) && !/^729\d{9,11}$/.test(p)) || "";
-          const barcode = parts.find(p => /^729\d{9,11}$/.test(p)) || "";
-
-          newlyParsed.push({
-            supplier,
-            doc,
-            desc,
-            code,
-            barcode,
-            qty,
-            unitPrice,
-            total: total !== 0 ? total : Number((qty * unitPrice).toFixed(2))
-          });
-        } else {
-          newlyParsed.push({
-            supplier,
-            doc,
-            desc: cleanHebrewText(line),
-            code: "",
-            barcode: "",
-            qty: 1,
-            unitPrice: 0,
-            total: 0
-          });
-        }
       }
 
       state.items = [...newlyParsed, ...state.items];
       saveState();
-      renderParsedRows();
-      renderCatalog();
-      renderDebts();
+      renderAll();
+      setStatus(`נוספו ${newlyParsed.length} שורות מ-${supplier}.`);
+    }
+
+    async function handleMultiFileUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      const defaultSupplierInput = cleanHebrewText(document.getElementById("supplier-name").value);
+      const defaultDocInput = cleanHebrewText(document.getElementById("doc-number").value);
+      const defaultDateInput = cleanHebrewText(document.getElementById("doc-date").value);
+
+      let addedCount = 0;
+
+      for (const file of files) {
+        const baseName = file.name.replace(/\.[^/.]+$/, "");
+        const supplierGuess = defaultSupplierInput || cleanHebrewText(baseName) || "ספק מקובץ";
+        const content = await file.text();
+
+        if (file.name.toLowerCase().endsWith(".json")) {
+          try {
+            const data = JSON.parse(content);
+            const arr = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
+            for (const row of arr) {
+              const qty = parseNumber(row.qty ?? row.quantity ?? row.כמות ?? 1);
+              const unitPrice = parseNumber(row.unitPrice ?? row.price ?? row.מחיר ?? 0);
+              const totalVal = parseNumber(row.total ?? row.sum ?? row.סהכ ?? (qty * unitPrice));
+              state.items.unshift({
+                supplier: cleanHebrewText(row.supplier ?? row.ספק ?? supplierGuess) || supplierGuess,
+                doc: cleanHebrewText(row.doc ?? row.מסמך ?? defaultDocInput) || baseName,
+                date: cleanHebrewText(row.date ?? row.תאריך ?? defaultDateInput),
+                desc: cleanHebrewText(row.desc ?? row.name ?? row.title ?? row.תיאור ?? row.תיאור_מוצר ?? "מוצר"),
+                code: cleanHebrewText(row.code ?? row.sku ?? row.מקט ?? row["מק״ט"] ?? ""),
+                qty,
+                unitPrice,
+                total: totalVal
+              });
+              addedCount += 1;
+            }
+            continue;
+          } catch (_) {}
+        }
+
+        let plainText = content;
+        if (file.name.toLowerCase().endsWith(".html") || file.name.toLowerCase().endsWith(".htm")) {
+          const docDom = new DOMParser().parseFromString(content, "text/html");
+          const trList = Array.from(docDom.querySelectorAll("tr"));
+          if (trList.length > 0) {
+            plainText = trList
+              .map(tr => Array.from(tr.querySelectorAll("th,td")).map(td => cleanHebrewText(td.textContent)).join(" | "))
+              .join("\n");
+          } else {
+            plainText = docDom.body ? docDom.body.innerText : content;
+          }
+        }
+
+        const parsedRows = ingestTextBlock(plainText, supplierGuess, defaultDocInput || baseName, defaultDateInput);
+        state.items = [...parsedRows, ...state.items];
+        addedCount += parsedRows.length;
+      }
+
+      saveState();
+      renderAll();
+      setStatus(`נטענו בהצלחה ${addedCount} שורות מתוך ${files.length} קבצים.`);
+      event.target.value = "";
+    }
+
+    function removeItem(index) {
+      state.items.splice(index, 1);
+      saveState();
+      renderAll();
+    }
+
+    function resetAllData() {
+      state.items = [];
+      saveState();
+      renderAll();
+      setStatus("הרשימה אופסה.");
     }
 
     function renderParsedRows() {
       const tbody = document.getElementById("parsed-rows-body");
+      document.getElementById("items-count").textContent = String(state.items.length);
       tbody.innerHTML = "";
+
       state.items.forEach((item, idx) => {
         const tr = document.createElement("tr");
         const totalClass = item.total < 0 ? "neg" : "pos";
         tr.innerHTML = `
-          <td class="rtl-iso">${escapeHtml(item.desc)}</td>
-          <td class="ltr">${escapeHtml(item.code)}</td>
-          <td class="ltr">${escapeHtml(item.barcode)}</td>
+          <td class="rtl-iso">${escapeHtml(item.supplier)}</td>
+          <td class="ltr">${escapeHtml(item.doc || "-")}</td>
+          <td class="rtl-iso"><strong>${escapeHtml(item.desc)}</strong></td>
+          <td class="ltr">${escapeHtml(item.code || "-")}</td>
           <td class="ltr">${item.qty}</td>
           <td class="ltr">${formatMoney(item.unitPrice)}</td>
           <td class="ltr ${totalClass}">${formatMoney(item.total)}</td>
@@ -502,25 +658,38 @@
       });
     }
 
-    function removeItem(index) {
-      state.items.splice(index, 1);
-      saveState();
-      renderParsedRows();
-      renderCatalog();
-      renderDebts();
+    function populateSupplierFilter() {
+      const select = document.getElementById("filter-supplier");
+      if (!select) return;
+      const current = select.value;
+      const suppliers = Array.from(new Set(state.items.map(i => i.supplier).filter(Boolean))).sort((a, b) => a.localeCompare(b, "he"));
+      select.innerHTML = '<option value="">כל הספקים</option>';
+      for (const s of suppliers) {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        select.appendChild(opt);
+      }
+      if (suppliers.includes(current)) {
+        select.value = current;
+      }
     }
 
     function renderCatalog() {
+      populateSupplierFilter();
+      const selectedSupplier = cleanHebrewText(document.getElementById("filter-supplier")?.value || "");
       const q = cleanHebrewText(document.getElementById("search-catalog")?.value || "").toLowerCase();
       const tbody = document.getElementById("catalog-body");
       tbody.innerHTML = "";
 
       const filtered = state.items.filter(item => {
+        if (selectedSupplier && item.supplier !== selectedSupplier) return false;
         if (!q) return true;
         return (
           (item.desc || "").toLowerCase().includes(q) ||
           (item.code || "").toLowerCase().includes(q) ||
-          (item.supplier || "").toLowerCase().includes(q)
+          (item.supplier || "").toLowerCase().includes(q) ||
+          (item.doc || "").toLowerCase().includes(q)
         );
       });
 
@@ -529,8 +698,9 @@
         const totalClass = item.total < 0 ? "neg" : "pos";
         tr.innerHTML = `
           <td class="rtl-iso">${escapeHtml(item.supplier)}</td>
+          <td class="ltr">${escapeHtml(item.doc || "-")}</td>
           <td class="rtl-iso"><strong>${escapeHtml(item.desc)}</strong></td>
-          <td class="ltr">${escapeHtml(item.code || item.barcode || "-")}</td>
+          <td class="ltr">${escapeHtml(item.code || "-")}</td>
           <td class="ltr">${item.qty}</td>
           <td class="ltr">${formatMoney(item.unitPrice)}</td>
           <td class="ltr ${totalClass}">${formatMoney(item.total)}</td>
@@ -539,15 +709,21 @@
       });
     }
 
-    function renderDebts() {
-      const tbody = document.getElementById("debts-body");
+    function renderSuppliers() {
+      const tbody = document.getElementById("suppliers-body");
       tbody.innerHTML = "";
 
       const map = new Map();
       for (const item of state.items) {
-        const key = `${item.doc || "ללא"}__${item.supplier || "ספק"}`;
+        const key = `${item.supplier || "ספק"}__${item.doc || "ללא"}__${item.date || ""}`;
         if (!map.has(key)) {
-          map.set(key, { doc: item.doc || "-", supplier: item.supplier || "-", count: 0, net: 0 });
+          map.set(key, {
+            supplier: item.supplier || "-",
+            doc: item.doc || "-",
+            date: item.date || "-",
+            count: 0,
+            net: 0
+          });
         }
         const entry = map.get(key);
         entry.count += 1;
@@ -559,8 +735,9 @@
         const gross = entry.net + vat;
         const tr = document.createElement("tr");
         tr.innerHTML = `
+          <td class="rtl-iso"><strong>${escapeHtml(entry.supplier)}</strong></td>
           <td class="ltr">${escapeHtml(entry.doc)}</td>
-          <td class="rtl-iso">${escapeHtml(entry.supplier)}</td>
+          <td class="ltr">${escapeHtml(entry.date)}</td>
           <td class="ltr">${entry.count}</td>
           <td class="ltr">${formatMoney(entry.net)}</td>
           <td class="ltr">${formatMoney(vat)}</td>
@@ -574,8 +751,9 @@
       const rowsHtml = state.items.map(item => `
         <tr>
           <td class="rtl">${escapeHtml(item.supplier)}</td>
+          <td class="ltr">${escapeHtml(item.doc || "-")}</td>
           <td class="rtl"><strong>${escapeHtml(item.desc)}</strong></td>
-          <td class="ltr">${escapeHtml(item.code || item.barcode || "-")}</td>
+          <td class="ltr">${escapeHtml(item.code || "-")}</td>
           <td class="ltr">${item.qty}</td>
           <td class="ltr">${formatMoney(item.unitPrice)}</td>
           <td class="ltr">${formatMoney(item.total)}</td>
@@ -604,14 +782,15 @@
   <div class="no-print" style="margin-bottom: 14px;">
     <button onclick="window.print()">הדפס / שמור כ-PDF</button>
   </div>
-  <h1>כל המוצרים והמחירים</h1>
+  <h1>כל המוצרים והמחירים — כל הספקים</h1>
   <p>הופק מתוך מערכת המעקב — בדק בית ויזגאן</p>
   <table>
     <thead>
       <tr>
         <th>ספק</th>
+        <th>מסמך</th>
         <th>תיאור מוצר</th>
-        <th>מק״ט / ברקוד</th>
+        <th>מק״ט</th>
         <th>כמות</th>
         <th>מחיר יח׳ (₪)</th>
         <th>סה״כ (₪)</th>
@@ -634,15 +813,15 @@
 
     function exportCatalogCSV() {
       const BOM = "\uFEFF";
-      const header = ["ספק", "מסמך", "תיאור מוצר", "מקט", "ברקוד", "כמות", "מחיר יחידה", "סהכ"];
+      const header = ["ספק", "מסמך", "תאריך", "תיאור מוצר", "מקט", "כמות", "מחיר יחידה", "סהכ"];
       const lines = [header.join(",")];
       for (const item of state.items) {
         const row = [
           item.supplier,
           item.doc,
+          item.date,
           item.desc,
           item.code,
-          item.barcode,
           item.qty,
           formatMoney(item.unitPrice),
           formatMoney(item.total)
@@ -653,7 +832,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "מוצרים_ומחירים_ויזגאן.csv";
+      a.download = "כל_המוצרים_והמחירים_ויזגאן.csv";
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -666,9 +845,13 @@
         .replace(/"/g, "&quot;");
     }
 
-    renderParsedRows();
-    renderCatalog();
-    renderDebts();
+    function renderAll() {
+      renderParsedRows();
+      renderCatalog();
+      renderSuppliers();
+    }
+
+    renderAll();
   </script>
 </body>
 </html>
