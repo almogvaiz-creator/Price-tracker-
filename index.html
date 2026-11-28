@@ -1,0 +1,2448 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="מעקב מחירים">
+<title>מעקב מחירים וחובות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Heebo', 'system-ui', '-apple-system', 'Segoe UI', 'Arial', 'sans-serif']
+        }
+      }
+    }
+  };
+</script>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --card-2: #f8fafc;
+    --tx: #0f172a;
+    --mu: #64748b;
+    --bd: #e2e8f0;
+    --ac: #2563eb;
+    --ac-h: #1d4ed8;
+    --up: #b91c1c;
+    --upb: #fef2f2;
+    --dn: #15803d;
+    --dnb: #f0fdf4;
+    --nw: #92400e;
+    --nwb: #fffbeb;
+    color-scheme: light;
+  }
+  html.dark {
+    --bg: #0d1117;
+    --card: #161b22;
+    --card-2: #1f2630;
+    --tx: #f0f6fc;
+    --mu: #8b949e;
+    --bd: #30363d;
+    --ac: #3b82f6;
+    --ac-h: #60a5fa;
+    --up: #f87171;
+    --upb: rgba(185, 28, 28, 0.18);
+    --dn: #4ade80;
+    --dnb: rgba(21, 128, 61, 0.18);
+    --nw: #fbbf24;
+    --nwb: rgba(146, 64, 14, 0.22);
+    color-scheme: dark;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--tx);
+    font-family: 'Heebo', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .app-card {
+    background: var(--card);
+    border: 1px solid var(--bd);
+    border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+  .sub-card {
+    background: var(--card-2);
+    border: 1px solid var(--bd);
+    border-radius: 12px;
+  }
+  .alert-box {
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 14px;
+    white-space: pre-line;
+    border: 1px solid transparent;
+  }
+  .alert-box.up { background: var(--upb); color: var(--up); border-color: rgba(185,28,28,0.2); }
+  .alert-box.dn { background: var(--dnb); color: var(--dn); border-color: rgba(21,128,61,0.2); }
+  .alert-box.nw { background: var(--nwb); color: var(--nw); border-color: rgba(146,64,14,0.2); }
+  .best-price { color: var(--dn); font-weight: 700; }
+  .toast-wrap {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(92vw, 440px);
+    pointer-events: none;
+  }
+  .toast-item {
+    background: #111827;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+    text-align: center;
+  }
+  html.dark .toast-item {
+    background: #f8fafc;
+    color: #0f172a;
+  }
+</style>
+</head>
+<body>
+  <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
+  <div id="modalRoot"></div>
+
+  <!-- ראש אפליקציה -->
+  <header class="sticky top-0 z-30 border-b border-[var(--bd)] bg-[var(--card)]/95 backdrop-blur">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white text-xl shadow-sm">📊</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight truncate">מעקב מחירים</h1>
+            <span class="hidden sm:inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">100% מקומי • ללא הגבלה</span>
+          </div>
+          <p class="text-xs text-[var(--mu)] truncate">OCR מקומי בעברית • מצלמה ברצף • חובות ושולמו</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="installBtn" type="button" class="hidden rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-2 text-xs sm:text-sm font-bold text-white transition">
+          📲 התקן אפליקציה
+        </button>
+        <button id="themeBtn" type="button" title="החלף מצב תצוגה" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] p-2.5 text-sm hover:opacity-85 transition">
+          🌓
+        </button>
+        <button id="expBtn" type="button" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-xs sm:text-sm font-semibold hover:bg-blue-500/10 hover:border-blue-500/40 transition">
+          ⬇️ אקסל
+        </button>
+      </div>
+    </div>
+
+    <!-- ניווט חוצצים -->
+    <nav class="mx-auto flex max-w-5xl gap-1.5 overflow-x-auto px-4 pb-2.5 pt-0.5">
+      <button type="button" data-tab="scan" class="nav-tab rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shrink-0 transition">
+        📷 סריקה וחשבוניות
+      </button>
+      <button type="button" data-tab="cmp" class="nav-tab rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-sm font-semibold text-[var(--mu)] shrink-0 transition">
+        🏷️ השוואת מוצרים
+      </button>
+      <button type="button" data-tab="sup" class="nav-tab rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-sm font-semibold text-[var(--mu)] shrink-0 transition">
+        💳 חובות ושולמו
+      </button>
+      <button type="button" data-tab="cfg" class="nav-tab rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-sm font-semibold text-[var(--mu)] shrink-0 transition">
+        ⚙️ גיבוי והגדרות
+      </button>
+    </nav>
+  </header>
+
+  <main class="mx-auto max-w-5xl px-4 pt-4 space-y-4">
+    <!-- חוצץ 1: סריקה -->
+    <section id="tab-scan" class="space-y-4">
+      <div class="app-card p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold">סריקת חשבוניות ודפי מחירים</h2>
+            <p class="text-xs sm:text-sm text-[var(--mu)]">פועל מקומית בדפדפן באמצעות Tesseract OCR (עברית + אנגלית) ללא שרת חיצוני וללא הגבלת שימוש.</p>
+          </div>
+          <div id="ocrEngineBadge" class="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400">
+            <span class="h-2 w-2 rounded-full bg-blue-500"></span>
+            <span>מנוע OCR מוכן</span>
+          </div>
+        </div>
+
+        <!-- כפתורי צילום והעלאה -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <button id="burstCamBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-3 text-sm font-bold text-white shadow-sm transition">
+            <span>📸</span>
+            <span>מצלמה ברצף (אחורית)</span>
+          </button>
+
+          <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--bd)] bg-[var(--card-2)] hover:border-blue-500/50 px-4 py-3 text-sm font-bold transition">
+            <span>📱</span>
+            <span>צילום מהיר</span>
+            <input id="quickCamInput" type="file" accept="image/*" capture="environment" class="hidden">
+          </label>
+
+          <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--bd)] bg-[var(--card-2)] hover:border-blue-500/50 px-4 py-3 text-sm font-bold transition">
+            <span>🖼️</span>
+            <span>בחירה מהגלריה</span>
+            <input id="galleryInput" type="file" accept="image/*" multiple class="hidden">
+          </label>
+
+          <button id="addPageBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-blue-500/50 bg-blue-500/5 hover:bg-blue-500/10 px-4 py-3 text-sm font-bold text-blue-600 dark:text-blue-400 transition">
+            <span>➕</span>
+            <span>צלם והוסף עמוד</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <label class="flex items-center gap-2 text-xs sm:text-sm text-[var(--mu)] cursor-pointer select-none">
+            <input id="autoScanChk" type="checkbox" checked class="h-4 w-4 rounded accent-blue-600">
+            <span>סריקה אוטומטית מיד לאחר בחירה / סיום מצלמה</span>
+          </label>
+          <button id="manualDraftBtn" type="button" class="text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+            ✍️ הזנה / עריכה ידנית של חשבונית
+          </button>
+        </div>
+
+        <!-- תור תמונות ממתינות -->
+        <div id="pendingBox" class="hidden sub-card p-3 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="pendingCountText" class="text-sm font-bold"></span>
+            <div class="flex items-center gap-2">
+              <button id="addMoreToPendingBtn" type="button" class="rounded-lg border border-[var(--bd)] bg-[var(--card)] px-3 py-1.5 text-xs font-bold hover:border-blue-500">
+                + הוסף עמוד נוסף
+              </button>
+              <button id="scanPendingBtn" type="button" class="rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 py-1.5 text-xs font-bold text-white">
+                🔍 סרוק עכשיו
+              </button>
+              <button id="clearPendingBtn" type="button" class="rounded-lg border border-[var(--bd)] bg-[var(--card)] px-3 py-1.5 text-xs font-semibold text-[var(--mu)]">
+                נקה
+              </button>
+            </div>
+          </div>
+          <div id="pendingThumbs" class="flex gap-2.5 overflow-x-auto pb-1"></div>
+        </div>
+
+        <!-- פס התקדמות וסטטוס -->
+        <div id="progressWrap" class="hidden space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-semibold text-[var(--mu)]">
+            <span id="statusText"></span>
+            <span id="progressPct">0%</span>
+          </div>
+          <div class="h-2.5 w-full overflow-hidden rounded-full bg-[var(--bd)]">
+            <div id="progressBar" class="h-full w-0 rounded-full bg-blue-600 transition-all duration-200"></div>
+          </div>
+        </div>
+        <div id="statusPlain" class="text-xs sm:text-sm text-[var(--mu)] min-h-[20px]"></div>
+
+        <!-- התראות וסיכום סריקה -->
+        <div id="alertsBox" class="space-y-2"></div>
+      </div>
+
+      <!-- טיוטת חשבונית לעריכה/אישור לפני שמירה -->
+      <div id="draftCard" class="hidden app-card p-4 sm:p-5 space-y-4 border-2 border-blue-500/40">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold">בדיקה ואישור נתוני החשבונית</h3>
+            <p class="text-xs text-[var(--mu)]">אפשר לתקן שדות שנקראו ב-OCR, להוסיף עמוד נוסף לאותה חשבונית, או להוסיף/לערוך שורות מוצרים לפני שמירה.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="draftAddPageCamBtn" type="button" class="rounded-xl border border-blue-500/40 bg-blue-500/10 px-3 py-2 text-xs font-bold text-blue-600 dark:text-blue-400">
+              📷 צלם והוסף עמוד למסמך זה
+            </button>
+            <label class="cursor-pointer rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-xs font-bold">
+              🖼️ הוסף עמוד מגלריה
+              <input id="draftAddPageFile" type="file" accept="image/*" class="hidden">
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-[var(--mu)] mb-1">שם ספק</label>
+            <input id="dSup" type="text" placeholder="לדוגמה: תנובה" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[var(--mu)] mb-1">מספר חשבונית</label>
+            <input id="dInv" type="text" placeholder="אופציונלי" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[var(--mu)] mb-1">תאריך (YYYY-MM-DD או יום.חודש.שנה)</label>
+            <input id="dDate" type="text" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[var(--mu)] mb-1">סה״כ לתשלום כולל מע״מ (₪)</label>
+            <input id="dTotal" type="number" step="0.01" placeholder="0.00" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-sm font-bold">
+          </div>
+        </div>
+
+        <!-- שורות מוצרים בטיוטה -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold">שורות מוצרים שזוהו (<span id="dItemsCount">0</span>)</span>
+            <button id="dAddItemBtn" type="button" class="rounded-lg bg-[var(--card-2)] border border-[var(--bd)] px-3 py-1.5 text-xs font-bold hover:border-blue-500">
+              + הוסף שורת מוצר
+            </button>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-[var(--bd)]">
+            <table class="w-full text-right text-sm">
+              <thead class="bg-[var(--card-2)] text-xs text-[var(--mu)]">
+                <tr>
+                  <th class="p-2.5">שם מוצר</th>
+                  <th class="p-2.5 w-24">מק״ט</th>
+                  <th class="p-2.5 w-20">כמות</th>
+                  <th class="p-2.5 w-28">מחיר יחידה</th>
+                  <th class="p-2.5 w-28">סה״כ שורה</th>
+                  <th class="p-2.5 w-12"></th>
+                </tr>
+              </thead>
+              <tbody id="dItemsBody" class="divide-y divide-[var(--bd)]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- טקסט OCR גולמי לעיון במקרה הצורך -->
+        <details class="sub-card p-3">
+          <summary class="cursor-pointer text-xs font-bold text-[var(--mu)]">צפה בטקסט הגולמי שנקרא ב-OCR</summary>
+          <pre id="dRawText" class="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-xs text-[var(--mu)]"></pre>
+        </details>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+          <button id="draftCancelBtn" type="button" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2.5 text-sm font-semibold">
+            בטל טיוטה
+          </button>
+          <button id="draftSaveBtn" type="button" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm">
+            ✓ שמור חשבונית, עדכן מחירים וחוב
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- חוצץ 2: השוואת מוצרים -->
+    <section id="tab-cmp" class="hidden space-y-4">
+      <div class="app-card p-4 sm:p-5 space-y-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 class="text-base sm:text-lg font-bold">השוואת מחירים וחיפוש מוצרים</h2>
+          <div id="cmpStats" class="text-xs sm:text-sm font-semibold text-[var(--mu)]"></div>
+        </div>
+
+        <!-- בורר מצב חיפוש: חיפוש כללי מול חיפוש לפי ספק -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="modeGeneralBtn" type="button" class="rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white transition">
+            🔍 חיפוש כללי
+          </button>
+          <button id="modeSupplierBtn" type="button" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-xs sm:text-sm font-bold text-[var(--mu)] transition">
+            🏢 חיפוש לפי ספק
+          </button>
+        </div>
+
+        <!-- פאנל חיפוש כללי -->
+        <div id="generalSearchPanel" class="space-y-2">
+          <input id="searchInput" type="search" placeholder="חיפוש חופשי לפי שם מוצר, שם מוכר, מק״ט או שם ספק…" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3.5 py-2.5 text-sm">
+        </div>
+
+        <!-- פאנל חיפוש לפי ספק (רשימה + הקלדה חופשית + סינון פנימי) -->
+        <div id="supplierSearchPanel" class="hidden sub-card p-3.5 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-[var(--mu)] mb-1">1. בחירה מתוך רשימת הספקים</label>
+              <select id="supplierSelect" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2.5 text-sm font-semibold">
+                <option value="">— בחר ספק מהרשימה —</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[var(--mu)] mb-1">או הקלד שם ספק לחיפוש מהיר</label>
+              <input id="supplierTypeInput" type="search" list="suppliersDatalist" placeholder="התחל להקליד שם ספק…" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2.5 text-sm">
+              <datalist id="suppliersDatalist"></datalist>
+            </div>
+          </div>
+
+          <!-- צ'יפים מהירים של ספקים -->
+          <div id="supplierChipsWrap" class="flex flex-wrap gap-1.5"></div>
+
+          <!-- סינון פנימי בתוך מוצרי הספק שנבחר -->
+          <div id="withinSupplierFilterWrap" class="hidden pt-1 border-t border-[var(--bd)]">
+            <input id="withinSupplierSearchInput" type="search" placeholder="סנן בתוך המוצרים של ספק זה (שם מוצר, שם מוכר או מק״ט)…" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3.5 py-2 text-sm">
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-[var(--bd)]">
+          <table class="w-full text-right text-sm">
+            <thead class="bg-[var(--card-2)] text-xs text-[var(--mu)]">
+              <tr>
+                <th class="p-3">תיאור מוצר / שם מוכר</th>
+                <th class="p-3">מק״ט</th>
+                <th class="p-3">ספק / חברה</th>
+                <th class="p-3">מחיר ליחידה</th>
+              </tr>
+            </thead>
+            <tbody id="cmpTbody" class="divide-y divide-[var(--bd)]"></tbody>
+          </table>
+        </div>
+        <p class="text-xs text-[var(--mu)]">מסודר לפי א׳־ב׳. לחץ על ✏️ ליד שם פריט כדי להוסיף "שם מוכר" אישי או לערוך את השם. לחיצה על שורה פותחת היסטוריית מחירים.</p>
+      </div>
+
+      <div class="app-card p-4 sm:p-5 space-y-3">
+        <h3 class="text-base font-bold">איחוד שמות כפולים</h3>
+        <p class="text-xs sm:text-sm text-[var(--mu)]">אם אותו מוצר או ספק נכתב בשני ניסוחים שונים, ניתן לאחד אותם. הסריקות הבאות יזהו את השם המאוחד אוטומטית.</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="mergeType" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-sm">
+            <option value="p">מוצרים</option>
+            <option value="s">ספקים</option>
+          </select>
+          <span class="text-sm font-semibold">אחד את</span>
+          <select id="mergeFrom" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-sm min-w-[140px]"></select>
+          <span class="text-sm font-semibold">אל</span>
+          <select id="mergeTo" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-sm min-w-[140px]"></select>
+          <button id="mergeExecBtn" type="button" class="rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-sm font-bold text-white">
+            בצע איחוד
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- חוצץ 3: חובות וחובות ששולמו -->
+    <section id="tab-sup" class="hidden space-y-4">
+      <div class="app-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-semibold text-[var(--mu)]">סך כל החובות הפתוחים</div>
+            <div id="totalOpenDebt" class="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-0.5">0 ₪</div>
+          </div>
+          <div class="flex gap-2">
+            <button id="addManualDebtBtn" type="button" class="rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs sm:text-sm font-bold text-white">
+              + הוסף חוב ידנית
+            </button>
+          </div>
+        </div>
+        <div id="debtBySupplier" class="divide-y divide-[var(--bd)] border-t border-[var(--bd)] pt-1"></div>
+      </div>
+
+      <!-- תת-חוצצים בין חובות פתוחים לחובות ששולמו -->
+      <div class="flex gap-2">
+        <button id="subTabOpen" type="button" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white">
+          חובות פתוחים (<span id="openCountBadge">0</span>)
+        </button>
+        <button id="subTabPaid" type="button" class="rounded-xl border border-[var(--bd)] bg-[var(--card)] px-4 py-2 text-sm font-bold text-[var(--mu)]">
+          חובות ששולמו (<span id="paidCountBadge">0</span>)
+        </button>
+      </div>
+
+      <!-- רשימת חובות פתוחים -->
+      <div id="openDebtsWrap" class="space-y-3"></div>
+
+      <!-- תא / לשונית חובות ששולמו -->
+      <div id="paidDebtsWrap" class="hidden app-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--bd)] pb-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-emerald-600 dark:text-emerald-400">✅ חובות ששולמו</h3>
+            <p class="text-xs text-[var(--mu)]">כל חשבונית שסומנה כשולמה נשמרת כאן למעקב. ניתן למחוק כל שורה בנפרד בכל עת.</p>
+          </div>
+          <div class="text-left">
+            <div class="text-xs text-[var(--mu)]">סה״כ שולם בהיסטוריה</div>
+            <div id="totalPaidSum" class="text-base font-extrabold text-emerald-600 dark:text-emerald-400">0 ₪</div>
+          </div>
+        </div>
+        <div id="paidDebtsList" class="divide-y divide-[var(--bd)]"></div>
+      </div>
+    </section>
+
+    <!-- חוצץ 4: גיבוי והגדרות -->
+    <section id="tab-cfg" class="hidden space-y-4">
+      <div class="app-card p-4 sm:p-5 space-y-4">
+        <h2 class="text-base sm:text-lg font-bold">גיבוי, שחזור והגדרות מנוע</h2>
+        <p class="text-xs sm:text-sm text-[var(--mu)]">הנתונים נשמרים מקומית במכשיר שלך ב-<code>localStorage</code>. מומלץ להוריד גיבוי JSON או אקסל מדי פעם.</p>
+
+        <div class="flex flex-wrap gap-2.5">
+          <button id="exportJsonBtn" type="button" class="rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2.5 text-sm font-bold text-white">
+            💾 הורד גיבוי JSON
+          </button>
+          <label class="cursor-pointer rounded-xl border border-[var(--bd)] bg-[var(--card-2)] hover:border-blue-500 px-4 py-2.5 text-sm font-bold">
+            📂 שחזר גיבוי JSON
+            <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden">
+          </label>
+          <button id="resetAllBtn" type="button" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm font-bold text-rose-600 dark:text-rose-400">
+            🗑️ איפוס כל הנתונים
+          </button>
+        </div>
+
+        <div class="sub-card p-4 space-y-2.5">
+          <div class="text-sm font-bold">מנוע קריאת טקסט (ברירת מחדל: Tesseract OCR מקומי)</div>
+          <p class="text-xs text-[var(--mu)]">ברירת המחדל פועלת 100% במכשיר ללא חשבון או מגבלה. אם תרצה בעתיד להשתמש ב-OpenAI Vision מרחוק, ניתן להזין מפתח אופציונלי (נשמר מקומית בלבד בדפדפן שלך):</p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="apiKeyInput" type="password" placeholder="מפתח OpenAI אופציונלי (sk-...)" class="flex-1 rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2 text-sm">
+            <button id="saveApiKeyBtn" type="button" class="rounded-xl border border-[var(--bd)] bg-[var(--card)] px-4 py-2 text-sm font-bold hover:border-blue-500">
+              שמור הגדרה
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+
+  var LS_DATA = "price-tracker-pro-v3";
+  var LS_API = "price-tracker-openai-key";
+  var LS_THEME = "price-tracker-theme";
+
+  var DB = {
+    suppliers: {},
+    paidDocs: [],
+    alias: { p: {}, s: {} },
+    customNames: {}
+  };
+
+  var searchMode = "general";
+  var selectedSupplierId = "";
+
+  var pendingFiles = [];
+  var extraPagesForCurrentDoc = [];
+  var currentDraft = null;
+  var deferredInstallPrompt = null;
+  var ocrWorker = null;
+  var ocrInitializing = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function toast(msg) {
+    var wrap = $("toastWrap");
+    if (!wrap) return;
+    var item = el("div", "toast-item", msg);
+    wrap.appendChild(item);
+    setTimeout(function () {
+      item.style.opacity = "0";
+      item.style.transition = "opacity 250ms ease";
+      setTimeout(function () { item.remove(); }, 260);
+    }, 3200);
+  }
+
+  function norm(s) {
+    return String(s || "").replace(/[\s"'״׳’`\-–—]+/g, " ").trim().toLowerCase();
+  }
+
+  function num(v) {
+    if (v === null || v === undefined || v === "") return null;
+    var clean = String(v).replace(/[^\d.,-]/g, "").replace(",", ".");
+    var n = Number(clean);
+    return isFinite(n) ? n : null;
+  }
+
+  function fmt(n) {
+    var val = Number(n || 0);
+    return val.toLocaleString("he-IL", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " ₪";
+  }
+
+  function isoToday() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function dspDate(isoStr) {
+    if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return isoStr || "";
+    var p = isoStr.split("-");
+    return p[2] + "." + p[1] + "." + p[0];
+  }
+
+  function isoOfDoc(d) {
+    if (d && d.iso && /^\d{4}-\d{2}-\d{2}$/.test(d.iso)) return d.iso;
+    var p = String((d && d.date) || "").split(".");
+    if (p.length === 3) {
+      var y = p[2].length === 2 ? "20" + p[2] : p[2];
+      return y + "-" + ("0" + p[1]).slice(-2) + "-" + ("0" + p[0]).slice(-2);
+    }
+    return isoToday();
+  }
+
+  function parseDateInput(str) {
+    var s = String(str || "").trim();
+    if (!s) return null;
+    var isoM = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+    if (isoM) {
+      var yy = +isoM[1], mm = +isoM[2], dd = +isoM[3];
+      if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+        return yy + "-" + ("0" + mm).slice(-2) + "-" + ("0" + dd).slice(-2);
+      }
+    }
+    var dmM = s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})$/);
+    if (dmM) {
+      var d = +dmM[1], m = +dmM[2], y = +dmM[3];
+      if (y < 100) y += 2000;
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        return y + "-" + ("0" + m).slice(-2) + "-" + ("0" + d).slice(-2);
+      }
+    }
+    return null;
+  }
+
+  function uid(prefix) {
+    return (prefix || "id") + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+  }
+
+  /* מודל מותאם אישית ללא alert/confirm */
+  function showModal(opts) {
+    return new Promise(function (resolve) {
+      var root = $("modalRoot");
+      var backdrop = el("div", "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]");
+      var box = el("div", "w-full max-w-md rounded-2xl border border-[var(--bd)] bg-[var(--card)] p-5 shadow-2xl space-y-4");
+      if (opts.title) box.appendChild(el("h3", "text-base sm:text-lg font-extrabold", opts.title));
+      if (opts.message) box.appendChild(el("p", "whitespace-pre-line text-sm text-[var(--mu)]", opts.message));
+
+      var inputEl = null;
+      if (opts.input !== undefined && opts.input !== null) {
+        inputEl = el("input", "w-full rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3.5 py-2.5 text-sm");
+        inputEl.type = "text";
+        inputEl.value = opts.input;
+        inputEl.placeholder = opts.placeholder || "";
+        box.appendChild(inputEl);
+      }
+
+      var btnRow = el("div", "flex flex-wrap justify-end gap-2 pt-1");
+      var buttons = opts.buttons || ["אישור"];
+      buttons.forEach(function (label, idx) {
+        var isPrimary = idx === 0;
+        var b = el(
+          "button",
+          isPrimary
+            ? "rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-sm font-bold text-white"
+            : "rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-sm font-semibold",
+          label
+        );
+        b.type = "button";
+        b.addEventListener("click", function () {
+          backdrop.remove();
+          resolve({ index: idx, value: inputEl ? inputEl.value.trim() : "" });
+        });
+        btnRow.appendChild(b);
+      });
+
+      box.appendChild(btnRow);
+      backdrop.appendChild(box);
+      root.appendChild(backdrop);
+      if (inputEl) {
+        setTimeout(function () { inputEl.focus(); }, 30);
+      }
+    });
+  }
+
+  function confirmAction(message, title) {
+    return showModal({
+      title: title || "אישור פעולה",
+      message: message,
+      buttons: ["אישור", "ביטול"]
+    }).then(function (r) { return r.index === 0; });
+  }
+
+  /* שמירה וטעינה מקומית */
+  function loadData() {
+    try {
+      var raw = localStorage.getItem(LS_DATA);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          DB.suppliers = parsed.suppliers || {};
+          DB.paidDocs = Array.isArray(parsed.paidDocs) ? parsed.paidDocs : [];
+          DB.alias = parsed.alias || { p: {}, s: {} };
+          DB.alias.p = DB.alias.p || {};
+          DB.alias.s = DB.alias.s || {};
+          DB.customNames = parsed.customNames || {};
+        }
+      }
+    } catch (e) {
+      console.error("Failed loading DB:", e);
+    }
+    var savedKey = "";
+    try { savedKey = localStorage.getItem(LS_API) || ""; } catch (e) {}
+    if ($("apiKeyInput")) $("apiKeyInput").value = savedKey;
+  }
+
+  function saveData() {
+    try {
+      localStorage.setItem(LS_DATA, JSON.stringify(DB));
+    } catch (e) {
+      toast("שגיאה בשמירת הנתונים לאחסון המקומי");
+    }
+  }
+
+  /* נושא כהה/בהיר */
+  function initTheme() {
+    var pref = null;
+    try { pref = localStorage.getItem(LS_THEME); } catch (e) {}
+    var dark = pref === "dark" || (!pref && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.classList.toggle("dark", dark);
+  }
+
+  function toggleTheme() {
+    var next = !document.documentElement.classList.contains("dark");
+    document.documentElement.classList.toggle("dark", next);
+    try { localStorage.setItem(LS_THEME, next ? "dark" : "light"); } catch (e) {}
+  }
+
+  /* PWA Manifest דינמי + התקנה */
+  function initPwa() {
+    try {
+      var iconSvg = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#2563eb"/><text x="64" y="82" font-size="64" text-anchor="middle" fill="#fff">📊</text></svg>');
+      var manifest = {
+        name: "מעקב מחירים וחובות",
+        short_name: "מעקב מחירים",
+        lang: "he",
+        dir: "rtl",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#f4f6fa",
+        theme_color: "#2563eb",
+        icons: [{ src: "data:image/svg+xml," + iconSvg, sizes: "128x128", type: "image/svg+xml" }]
+      };
+      var blob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
+      var link = document.createElement("link");
+      link.rel = "manifest";
+      link.href = URL.createObjectURL(blob);
+      document.head.appendChild(link);
+    } catch (e) {}
+
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if ($("installBtn")) $("installBtn").classList.remove("hidden");
+    });
+
+    if ($("installBtn")) {
+      $("installBtn").addEventListener("click", async function () {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        $("installBtn").classList.add("hidden");
+      });
+    }
+  }
+
+  /* ספקים ואיחוד שמות */
+  function lookupSupplierId(name) {
+    var n = norm(name);
+    if (!n) return null;
+    var mapped = DB.alias.s[n];
+    if (mapped && DB.suppliers[mapped]) return mapped;
+    var ids = Object.keys(DB.suppliers);
+    for (var i = 0; i < ids.length; i++) {
+      if (norm(DB.suppliers[ids[i]].name) === n) return ids[i];
+    }
+    return null;
+  }
+
+  function ensureSupplier(name) {
+    var clean = String(name || "ספק כללי").trim() || "ספק כללי";
+    var id = lookupSupplierId(clean);
+    if (id) return id;
+    id = uid("sup");
+    DB.suppliers[id] = {
+      name: clean,
+      docs: [],
+      items: {}
+    };
+    return id;
+  }
+
+  function allOffers() {
+    var map = {};
+    Object.keys(DB.suppliers).forEach(function (sid) {
+      var s = DB.suppliers[sid];
+      Object.keys(s.items || {}).forEach(function (key) {
+        var it = s.items[key];
+        var canon = DB.alias.p[key] || key;
+        var nick = (it.nickname || DB.customNames[canon] || DB.customNames[key] || (it.sku && DB.customNames["sku:" + it.sku]) || "").trim();
+        if (!map[canon]) {
+          map[canon] = {
+            canonKey: canon,
+            name: it.name,
+            nickname: nick,
+            list: []
+          };
+        } else if (!map[canon].nickname && nick) {
+          map[canon].nickname = nick;
+        }
+        map[canon].list.push({
+          sid: sid,
+          itemKey: key,
+          s: s.name,
+          rawName: it.name,
+          nickname: nick,
+          sku: it.sku || "",
+          price: it.price,
+          hist: it.hist || []
+        });
+      });
+    });
+    return map;
+  }
+
+  /* חלונית עריכת שם פריט והוספת "שם מוכר" אישי */
+  async function openEditProductModal(canonKey, origName, currentNick, skuList) {
+    return new Promise(function (resolve) {
+      var root = $("modalRoot");
+      var backdrop = el("div", "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]");
+      var box = el("div", "w-full max-w-md rounded-2xl border border-[var(--bd)] bg-[var(--card)] p-5 shadow-2xl space-y-4");
+
+      box.appendChild(el("h3", "text-base sm:text-lg font-extrabold", "✏️ עריכת שם פריט והוספת שם מוכר"));
+      box.appendChild(el("p", "text-xs text-[var(--mu)]", "השם המוכר יוצג בולט מעל השם המקורי מהחשבונית, ויישמר אוטומטית גם לסריקות הבאות."));
+
+      var field1 = el("div", "space-y-1");
+      field1.appendChild(el("label", "block text-xs font-bold text-blue-600 dark:text-blue-400", "שם מוכר / כינוי אישי (איך שאתה מכיר את הפריט)"));
+      var nickInp = el("input", "w-full rounded-xl border border-blue-500/40 bg-[var(--card-2)] px-3.5 py-2.5 text-sm font-semibold");
+      nickInp.type = "text";
+      nickInp.value = currentNick || "";
+      nickInp.placeholder = "לדוגמה: ברגים לעץ 4 ס״מ";
+      field1.appendChild(nickInp);
+
+      var field2 = el("div", "space-y-1");
+      field2.appendChild(el("label", "block text-xs font-bold text-[var(--mu)]", "שם המוצר המקורי (מהחשבונית)"));
+      var origInp = el("input", "w-full rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3.5 py-2.5 text-sm");
+      origInp.type = "text";
+      origInp.value = origName || "";
+      field2.appendChild(origInp);
+
+      box.appendChild(field1);
+      box.appendChild(field2);
+
+      var btnRow = el("div", "flex flex-wrap justify-end gap-2 pt-1");
+      var saveBtn = el("button", "rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-sm font-bold text-white", "שמור שינויים");
+      var cancelBtn = el("button", "rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-sm font-semibold", "ביטול");
+      saveBtn.type = "button";
+      cancelBtn.type = "button";
+
+      saveBtn.addEventListener("click", function () {
+        var newNick = nickInp.value.trim();
+        var newOrig = origInp.value.trim() || origName;
+        var newNorm = norm(newOrig);
+
+        DB.customNames = DB.customNames || {};
+        if (newNick) {
+          DB.customNames[canonKey] = newNick;
+          if (newNorm) DB.customNames[newNorm] = newNick;
+          (skuList || []).forEach(function (sku) {
+            if (sku) DB.customNames["sku:" + sku] = newNick;
+          });
+        } else {
+          delete DB.customNames[canonKey];
+          if (newNorm) delete DB.customNames[newNorm];
+          (skuList || []).forEach(function (sku) {
+            if (sku) delete DB.customNames["sku:" + sku];
+          });
+        }
+
+        Object.keys(DB.suppliers).forEach(function (sid) {
+          var items = DB.suppliers[sid].items || {};
+          Object.keys(items).forEach(function (k) {
+            var c = DB.alias.p[k] || k;
+            if (c === canonKey || k === canonKey) {
+              items[k].name = newOrig;
+              items[k].nickname = newNick;
+            }
+          });
+        });
+
+        saveData();
+        renderAll();
+        backdrop.remove();
+        toast("שם הפריט והכינוי המוכר עודכנו ונשמרו");
+        resolve(true);
+      });
+
+      cancelBtn.addEventListener("click", function () {
+        backdrop.remove();
+        resolve(false);
+      });
+
+      btnRow.appendChild(saveBtn);
+      btnRow.appendChild(cancelBtn);
+      box.appendChild(btnRow);
+      backdrop.appendChild(box);
+      root.appendChild(backdrop);
+      setTimeout(function () { nickInp.focus(); }, 30);
+    });
+  }
+
+  /* עיבוד מקדים של תמונה לשיפור דיוק OCR בעברית */
+  function preprocessForOcr(fileOrBlob) {
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(fileOrBlob);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var maxDim = 2200;
+          var w = img.naturalWidth || img.width;
+          var h = img.naturalHeight || img.height;
+          if (w > maxDim || h > maxDim) {
+            var ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          var canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+
+          var imgData = ctx.getImageData(0, 0, w, h);
+          var d = imgData.data;
+          var contrast = 1.35;
+          var intercept = 128 * (1 - contrast);
+          for (var i = 0; i < d.length; i += 4) {
+            var gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            var adj = Math.max(0, Math.min(255, gray * contrast + intercept));
+            d[i] = d[i + 1] = d[i + 2] = adj;
+          }
+          ctx.putImageData(imgData, 0, 0);
+
+          canvas.toBlob(function (outBlob) {
+            URL.revokeObjectURL(url);
+            resolve(outBlob || fileOrBlob);
+          }, "image/jpeg", 0.92);
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          resolve(fileOrBlob);
+        }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        resolve(fileOrBlob);
+      };
+      img.src = url;
+    });
+  }
+
+  /* ניהול תור תמונות ממתינות */
+  function renderPending() {
+    var box = $("pendingBox");
+    var thumbs = $("pendingThumbs");
+    var countText = $("pendingCountText");
+    if (!box || !thumbs || !countText) return;
+
+    thumbs.textContent = "";
+    if (!pendingFiles.length) {
+      box.classList.add("hidden");
+      return;
+    }
+
+    box.classList.remove("hidden");
+    countText.textContent = pendingFiles.length + " תמונות ממתינות לסריקה";
+
+    pendingFiles.forEach(function (file, idx) {
+      var wrap = el("div", "relative h-20 w-16 shrink-0 overflow-hidden rounded-xl border border-[var(--bd)] bg-black/5");
+      var img = document.createElement("img");
+      var objUrl = URL.createObjectURL(file);
+      img.src = objUrl;
+      img.className = "h-full w-full object-cover";
+      img.onload = function () { URL.revokeObjectURL(objUrl); };
+
+      var badge = el("span", "absolute bottom-1 right-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white", String(idx + 1));
+      var remBtn = el("button", "absolute top-1 left-1 flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white shadow", "✕");
+      remBtn.type = "button";
+      remBtn.addEventListener("click", function () {
+        pendingFiles.splice(idx, 1);
+        renderPending();
+      });
+
+      wrap.appendChild(img);
+      wrap.appendChild(badge);
+      wrap.appendChild(remBtn);
+      thumbs.appendChild(wrap);
+    });
+  }
+
+  function addFilesToPending(files) {
+    if (!files || !files.length) return;
+    var auto = $("autoScanChk") && $("autoScanChk").checked;
+    if (auto && !pendingFiles.length) {
+      runOcrOnFiles(files, false);
+      return;
+    }
+    pendingFiles = pendingFiles.concat(files);
+    renderPending();
+    if (auto) {
+      var batch = pendingFiles.slice();
+      pendingFiles = [];
+      renderPending();
+      runOcrOnFiles(batch, false);
+    } else {
+      toast("נוספו " + files.length + " תמונות לתור");
+    }
+  }
+
+  function setProgress(active, pct, text) {
+    $("progressWrap").classList.toggle("hidden", !active);
+    if (text !== undefined) {
+      $("statusText").textContent = text;
+      $("statusPlain").textContent = text;
+    }
+    if (pct !== undefined) {
+      var clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      $("progressBar").style.width = clamped + "%";
+      $("progressPct").textContent = clamped + "%";
+    }
+  }
+
+  async function getLocalOcrWorker() {
+    if (ocrWorker) return ocrWorker;
+    if (ocrInitializing) return ocrInitializing;
+
+    if (!window.Tesseract || typeof window.Tesseract.createWorker !== "function") {
+      throw new Error("ספריית Tesseract OCR לא נטענה. בדוק חיבור אינטרנט לטעינה ראשונית.");
+    }
+
+    ocrInitializing = (async function () {
+      setProgress(true, 10, "טוען מנוע OCR מקומי (עברית + אנגלית)…");
+      var worker = await window.Tesseract.createWorker("heb+eng", 1, {
+        logger: function (m) {
+          if (m && m.status === "recognizing text" && typeof m.progress === "number") {
+            setProgress(true, 20 + m.progress * 70, "קורא טקסט מהתמונה…");
+          }
+        }
+      });
+      ocrWorker = worker;
+      ocrInitializing = null;
+      return worker;
+    })();
+
+    return ocrInitializing;
+  }
+
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var res = String(reader.result || "");
+        var idx = res.indexOf(",");
+        resolve(idx >= 0 ? res.slice(idx + 1) : res);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  /* אופציונלי: שימוש ב-OpenAI אם המשתמש הגדיר מפתח מיוזמתו, אחרת 100% Tesseract מקומי */
+  async function recognizeImageText(fileOrBlob) {
+    var processed = await preprocessForOcr(fileOrBlob);
+    var apiKey = "";
+    try { apiKey = (localStorage.getItem(LS_API) || "").trim(); } catch (e) {}
+
+    if (apiKey && apiKey.startsWith("sk-")) {
+      try {
+        setProgress(true, 35, "מפענח תמונה באמצעות מפתח API שהוגדר…");
+        var b64 = await blobToBase64(processed);
+        var resp = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + apiKey
+          },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            temperature: 0,
+            messages: [{
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: "חלץ את כל הטקסט המלא מהחשבונית או דף המחירים בעברית ובאנגלית, כולל שורות מוצרים, מחירים, תאריך, מספר חשבונית וסה\"כ לתשלום."
+                },
+                {
+                  type: "image_url",
+                  image_url: { url: "data:image/jpeg;base64," + b64 }
+                }
+              ]
+            }]
+          })
+        });
+        if (resp.ok) {
+          var data = await resp.json();
+          var txt = (((data.choices || [])[0] || {}).message || {}).content || "";
+          if (txt.trim()) return txt;
+        }
+      } catch (e) {
+        toast("מפתח ה-API לא הגיב, עובר אוטומטית ל-OCR מקומי חינמי");
+      }
+    }
+
+    var worker = await getLocalOcrWorker();
+    var res = await worker.recognize(processed);
+    return (res && res.data && res.data.text) ? res.data.text : "";
+  }
+
+  /* זיהוי מפורש בלבד של "עמוד X מתוך Y" */
+  function detectExplicitPageInfo(rawText) {
+    var t = String(rawText || "");
+    var page = null;
+    var pages = null;
+
+    var hebMatch = t.match(/(?:עמוד|דף)\s*(?:מס['׳]?\s*)?(\d{1,2})\s*(?:מתוך|מ-)\s*(\d{1,2})/);
+    if (hebMatch) {
+      var p1 = parseInt(hebMatch[1], 10);
+      var t1 = parseInt(hebMatch[2], 10);
+      if (p1 >= 1 && t1 >= p1 && t1 <= 50) {
+        page = p1;
+        pages = t1;
+      }
+    }
+
+    if (!pages) {
+      var engMatch = t.match(/\bpage\s*(\d{1,2})\s*(?:of|\/)\s*(\d{1,2})\b/i);
+      if (engMatch) {
+        var p2 = parseInt(engMatch[1], 10);
+        var t2 = parseInt(engMatch[2], 10);
+        if (p2 >= 1 && t2 >= p2 && t2 <= 50) {
+          page = p2;
+          pages = t2;
+        }
+      }
+    }
+
+    return { page: page, pages: pages };
+  }
+
+  /* פרסר חכם לחילוץ פרטי חשבונית ושורות מוצרים מתוך טקסט OCR */
+  function parseReceiptText(rawText) {
+    var text = String(rawText || "").replace(/\r/g, "");
+    var lines = text.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+    var pageInfo = detectExplicitPageInfo(text);
+
+    var dateIso = null;
+    for (var i = 0; i < lines.length; i++) {
+      var m = lines[i].match(/\b(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4})\b/);
+      if (m) {
+        var parsed = parseDateInput(m[1]);
+        if (parsed) {
+          dateIso = parsed;
+          break;
+        }
+      }
+    }
+
+    var invoice = "";
+    for (var j = 0; j < lines.length; j++) {
+      var invMatch = lines[j].match(/(?:חשבונית(?:\s*מס(?:פר)?|\s*עסקה|\s*קבלה)?|מס['׳]?\s*מסמך|invoice(?:\s*no|#)?)\s*[:\-]?\s*([A-Za-z0-9\-/]{2,18})/i);
+      if (invMatch) {
+        invoice = invMatch[1];
+        break;
+      }
+    }
+
+    var supplier = "";
+    for (var k = 0; k < Math.min(lines.length, 6); k++) {
+      var candidate = lines[k];
+      if (/^(חשבונית|קבלה|תאריך|עמוד|דף|טל|פקס|ח\.?פ|ע\.?מ|סה"?כ)/i.test(candidate)) continue;
+      var lettersOnly = candidate.replace(/[0-9.,/:\-₪$%()]+/g, "").trim();
+      if (lettersOnly.length >= 2) {
+        supplier = candidate.replace(/\|/g, " ").trim();
+        break;
+      }
+    }
+
+    var total = null;
+    var totalPatterns = [
+      /(?:סה"?כ\s*(?:לתשלום|כולל\s*מע"?מ|סופי)?|לתשלום|grand\s*total|total\s*due)\s*[:\-]?\s*₪?\s*(\d[\d,\s]*\.\d{1,2}|\d[\d,\s]*)/i,
+      /(?:כולל\s*מע"?מ)\s*[:\-]?\s*₪?\s*(\d[\d,\s]*\.\d{1,2}|\d[\d,\s]*)/i
+    ];
+    for (var tIdx = lines.length - 1; tIdx >= 0; tIdx--) {
+      for (var pIdx = 0; pIdx < totalPatterns.length; pIdx++) {
+        var tm = lines[tIdx].match(totalPatterns[pIdx]);
+        if (tm) {
+          var tv = num(tm[1]);
+          if (tv && tv > 0) {
+            total = tv;
+            break;
+          }
+        }
+      }
+      if (total !== null) break;
+    }
+
+    var items = [];
+    lines.forEach(function (line) {
+      if (/(?:סה"?כ|מע"?מ|הנחה|תאריך|חשבונית|עמוד\s*\d|ח\.?פ|ע\.?מ|טלפון|כתובת)/i.test(line)) return;
+      var nums = line.match(/\d+(?:[.,]\d{1,2})?/g) || [];
+      if (!nums.length) return;
+      var parsedNums = nums.map(function (x) { return num(x); }).filter(function (x) { return x !== null; });
+      if (!parsedNums.length) return;
+
+      var lastNum = parsedNums[parsedNums.length - 1];
+      var prevNum = parsedNums.length >= 2 ? parsedNums[parsedNums.length - 2] : lastNum;
+      var unitPrice = prevNum > 0 && prevNum < 100000 ? prevNum : lastNum;
+      var qty = parsedNums.length >= 3 && parsedNums[0] > 0 && parsedNums[0] < 10000 ? parsedNums[0] : 1;
+
+      var namePart = line
+        .replace(/₪/g, " ")
+        .replace(/\b\d+(?:[.,]\d{1,2})?\b/g, " ")
+        .replace(/[|•·\-–—]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      if (namePart.length >= 2 && unitPrice > 0) {
+        items.push({
+          name: namePart,
+          sku: "",
+          qty: qty,
+          price: unitPrice,
+          line: Number((qty * unitPrice).toFixed(2))
+        });
+      }
+    });
+
+    return {
+      supplier: supplier,
+      invoice: invoice,
+      date: dateIso || isoToday(),
+      total: total,
+      page: pageInfo.page,
+      pages: pageInfo.pages,
+      items: items,
+      rawText: text
+    };
+  }
+
+  /* איחוד מספר עמודים של אותה חשבונית */
+  function combineParsedPages(pageResults) {
+    var combined = {
+      supplier: "",
+      invoice: "",
+      date: isoToday(),
+      total: null,
+      items: [],
+      pageCount: pageResults.length,
+      rawText: ""
+    };
+
+    pageResults.forEach(function (p, idx) {
+      if (!combined.supplier && p.supplier) combined.supplier = p.supplier;
+      if (!combined.invoice && p.invoice) combined.invoice = p.invoice;
+      if (p.date && (idx === 0 || !combined.date)) combined.date = p.date;
+      if (p.total !== null && p.total > 0) combined.total = p.total;
+      if (Array.isArray(p.items)) {
+        p.items.forEach(function (it) { combined.items.push(Object.assign({}, it)); });
+      }
+      combined.rawText += (idx > 0 ? "\n--- עמוד " + (idx + 1) + " ---\n" : "") + (p.rawText || "");
+    });
+
+    return combined;
+  }
+
+  /* הצגת טיוטת חשבונית לעריכה ואישור */
+  function openDraft(draftObj) {
+    currentDraft = draftObj;
+    $("dSup").value = draftObj.supplier || "";
+    $("dInv").value = draftObj.invoice || "";
+    $("dDate").value = draftObj.date || isoToday();
+    $("dTotal").value = draftObj.total != null ? draftObj.total : "";
+    $("dRawText").textContent = draftObj.rawText || "";
+    renderDraftItems();
+    $("draftCard").classList.remove("hidden");
+    $("draftCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function renderDraftItems() {
+    if (!currentDraft) return;
+    var tbody = $("dItemsBody");
+    tbody.textContent = "";
+    var list = currentDraft.items || [];
+    $("dItemsCount").textContent = list.length;
+
+    list.forEach(function (it, idx) {
+      var tr = el("tr");
+
+      var tdName = el("td", "p-1.5");
+      var inpName = el("input", "w-full rounded-lg border border-[var(--bd)] bg-[var(--card-2)] px-2 py-1 text-sm");
+      inpName.value = it.name || "";
+      inpName.addEventListener("input", function () { it.name = inpName.value; });
+      tdName.appendChild(inpName);
+
+      var tdSku = el("td", "p-1.5");
+      var inpSku = el("input", "w-full rounded-lg border border-[var(--bd)] bg-[var(--card-2)] px-2 py-1 text-sm");
+      inpSku.value = it.sku || "";
+      inpSku.addEventListener("input", function () { it.sku = inpSku.value; });
+      tdSku.appendChild(inpSku);
+
+      var tdQty = el("td", "p-1.5");
+      var inpQty = el("input", "w-full rounded-lg border border-[var(--bd)] bg-[var(--card-2)] px-2 py-1 text-sm");
+      inpQty.type = "number";
+      inpQty.step = "0.01";
+      inpQty.value = it.qty != null ? it.qty : 1;
+      tdQty.appendChild(inpQty);
+
+      var tdPrice = el("td", "p-1.5");
+      var inpPrice = el("input", "w-full rounded-lg border border-[var(--bd)] bg-[var(--card-2)] px-2 py-1 text-sm");
+      inpPrice.type = "number";
+      inpPrice.step = "0.01";
+      inpPrice.value = it.price != null ? it.price : 0;
+      tdPrice.appendChild(inpPrice);
+
+      var tdLine = el("td", "p-1.5 font-semibold");
+      var lineVal = Number(it.line != null ? it.line : (Number(inpQty.value || 1) * Number(inpPrice.value || 0)));
+      tdLine.textContent = fmt(lineVal);
+
+      function recalcRow() {
+        var q = Number(inpQty.value || 0);
+        var pr = Number(inpPrice.value || 0);
+        it.qty = q;
+        it.price = pr;
+        it.line = Number((q * pr).toFixed(2));
+        tdLine.textContent = fmt(it.line);
+      }
+
+      inpQty.addEventListener("input", recalcRow);
+      inpPrice.addEventListener("input", recalcRow);
+
+      var tdDel = el("td", "p-1.5 text-center");
+      var delBtn = el("button", "rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-500/10", "✕");
+      delBtn.type = "button";
+      delBtn.addEventListener("click", function () {
+        currentDraft.items.splice(idx, 1);
+        renderDraftItems();
+      });
+      tdDel.appendChild(delBtn);
+
+      tr.appendChild(tdName);
+      tr.appendChild(tdSku);
+      tr.appendChild(tdQty);
+      tr.appendChild(tdPrice);
+      tr.appendChild(tdLine);
+      tr.appendChild(tdDel);
+      tbody.appendChild(tr);
+    });
+  }
+
+  function addAlert(cls, msg) {
+    $("alertsBox").appendChild(el("div", "alert-box " + cls, msg));
+  }
+
+  /* הרצת OCR על קבצים ופתיחת טיוטה/סיכום */
+  async function runOcrOnFiles(files, appendToDraft) {
+    if (!files || !files.length) return;
+    $("alertsBox").textContent = "";
+
+    var parsedPages = [];
+    for (var i = 0; i < files.length; i++) {
+      try {
+        setProgress(true, ((i) / files.length) * 100, "מעבד תמונה " + (i + 1) + " מתוך " + files.length + "…");
+        var txt = await recognizeImageText(files[i]);
+        parsedPages.push(parseReceiptText(txt));
+      } catch (err) {
+        addAlert("up", "⚠️ לא הצלחתי לקרוא תמונה " + (i + 1) + ": " + (err && err.message ? err.message : "שגיאה"));
+      }
+    }
+
+    setProgress(false, 100, "הסריקה הסתיימה. בדוק ואשר את הנתונים למטה או שמור.");
+    if (!parsedPages.length) return;
+
+    if (appendToDraft && currentDraft) {
+      var prevPages = currentDraft._pages || [currentDraft];
+      var allPages = prevPages.concat(parsedPages);
+      var merged = combineParsedPages(allPages);
+      merged._pages = allPages;
+      openDraft(merged);
+      toast("נוספו " + parsedPages.length + " עמודים למסמך הפעיל");
+      return;
+    }
+
+    var groups = [];
+    parsedPages.forEach(function (p) {
+      var invKey = p.invoice ? norm(p.invoice) : "";
+      var existing = invKey ? groups.find(function (g) { return g.key === invKey; }) : null;
+      if (existing) {
+        existing.pages.push(p);
+      } else {
+        groups.push({ key: invKey || ("single_" + groups.length), pages: [p] });
+      }
+    });
+
+    var firstGroup = combineParsedPages(groups[0].pages);
+    firstGroup._pages = groups[0].pages;
+
+    if (groups.length > 1) {
+      extraPagesForCurrentDoc = groups.slice(1).map(function (g) { return g.pages; });
+      addAlert("nw", "ℹ️ זוהו " + groups.length + " מסמכים/קבוצות בסריקה. הראשון מוצג כעת לאישור, והבאים יופיעו מיד אחריו.");
+    } else {
+      extraPagesForCurrentDoc = [];
+    }
+
+    if (!firstGroup.total || firstGroup.total <= 0) {
+      addAlert("nw", "ℹ️ לא זוהה סכום סופי כולל מע״מ בדף זה. ניתן להזין אותו או ללחוץ 'צלם והוסף עמוד' אם חסר עמוד.");
+    }
+
+    openDraft(firstGroup);
+  }
+
+  /* שמירת טיוטה מאושרת אל DB */
+  async function commitDraft() {
+    if (!currentDraft) return;
+    var supName = $("dSup").value.trim() || "ספק כללי";
+    var inv = $("dInv").value.trim();
+    var dateIso = parseDateInput($("dDate").value) || isoToday();
+    var ds = dspDate(dateIso);
+    var totalVal = num($("dTotal").value);
+
+    var sid = ensureSupplier(supName);
+    var sup = DB.suppliers[sid];
+    var isFirstScanForSup = Object.keys(sup.items || {}).length === 0;
+
+    var countItems = 0;
+    $("alertsBox").textContent = "";
+
+    (currentDraft.items || []).forEach(function (it) {
+      var name = String(it.name || "").trim();
+      var price = num(it.price);
+      if (!name || price === null || price <= 0) return;
+
+      countItems++;
+      var sku = String(it.sku || "").trim();
+      var rawKey = norm(name);
+      var key = DB.alias.p[rawKey] || rawKey;
+      var savedNick = (DB.customNames[key] || DB.customNames[rawKey] || (sku && DB.customNames["sku:" + sku]) || "").trim();
+
+      var existing = sup.items[key];
+      if (!existing && sku) {
+        var foundBySku = Object.keys(sup.items).find(function (k) { return sup.items[k].sku === sku; });
+        if (foundBySku) {
+          key = foundBySku;
+          existing = sup.items[key];
+        }
+      }
+
+      if (!existing) {
+        sup.items[key] = {
+          name: name,
+          nickname: savedNick,
+          sku: sku,
+          price: price,
+          prev: null,
+          date: ds,
+          hist: [[price, ds]]
+        };
+        if (!isFirstScanForSup) {
+          addAlert("nw", "🆕 " + sup.name + ": מוצר חדש – " + (savedNick ? savedNick + " (" + name + ")" : name) + " (" + fmt(price) + ")");
+        }
+      } else {
+        if (sku && !existing.sku) existing.sku = sku;
+        if (!existing.nickname && savedNick) existing.nickname = savedNick;
+        if (Math.abs(existing.price - price) > 0.001) {
+          if (!isFirstScanForSup) {
+            var pct = (((price - existing.price) / existing.price) * 100).toFixed(1);
+            var dispProdName = existing.nickname ? (existing.nickname + " [" + existing.name + "]") : existing.name;
+            if (price > existing.price) {
+              addAlert("up", "🔺 " + sup.name + ": " + dispProdName + " עלה מ־" + fmt(existing.price) + " ל־" + fmt(price) + " (+" + pct + "%)");
+            } else {
+              addAlert("dn", "🔻 " + sup.name + ": " + dispProdName + " הוזל מ־" + fmt(existing.price) + " ל־" + fmt(price) + " (" + pct + "%)");
+            }
+          }
+          existing.prev = existing.price;
+          existing.price = price;
+          existing.date = ds;
+          existing.hist = (existing.hist || []).concat([[price, ds]]).slice(-60);
+        } else {
+          existing.date = ds;
+        }
+      }
+    });
+
+    if (totalVal !== null && totalVal > 0) {
+      sup.docs = sup.docs || [];
+      var dup = sup.docs.some(function (d) {
+        return inv ? (d.inv === inv) : (Number(d.total) === totalVal && isoOfDoc(d) === dateIso);
+      });
+      if (dup) {
+        addAlert("nw", "ℹ️ חוב בסך " + fmt(totalVal) + " ל" + sup.name + (inv ? " (חשבונית " + inv + ")" : "") + " כבר רשום בחובות הפתוחים.");
+      } else {
+        sup.docs.push({
+          id: uid("doc"),
+          total: totalVal,
+          iso: dateIso,
+          date: ds,
+          inv: inv
+        });
+        addAlert("dn", "🧾 נרשם חוב פתוח ל" + sup.name + ": " + fmt(totalVal) + (inv ? " · חשבונית " + inv : ""));
+      }
+    } else {
+      addAlert("nw", "ℹ️ לא הוזן סכום סופי כולל מע״מ ולכן לא נוסף חוב חדש.");
+    }
+
+    saveData();
+    renderAll();
+    toast("החשבונית נשמרה בהצלחה (" + countItems + " מוצרים)");
+
+    if (extraPagesForCurrentDoc.length > 0) {
+      var nextGroupPages = extraPagesForCurrentDoc.shift();
+      var nextDraft = combineParsedPages(nextGroupPages);
+      nextDraft._pages = nextGroupPages;
+      openDraft(nextDraft);
+    } else {
+      currentDraft = null;
+      $("draftCard").classList.add("hidden");
+    }
+  }
+
+  /* מצלמה ברצף (מצלמה אחורית כברירת מחדל) */
+  async function openBurstCamera(onFinishCallback) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast("מצלמת דפדפן אינה זמינה במכשיר זה. השתמש ב'צילום מהיר'.");
+      return;
+    }
+
+    var facing = "environment";
+    var stream = null;
+    var capturedBlobs = [];
+    var previewUrls = [];
+
+    var overlay = el("div", "fixed inset-0 z-50 flex flex-col justify-between bg-slate-950 text-white p-3 sm:p-5");
+    var topBar = el("div", "flex items-center justify-between gap-2");
+    var titleEl = el("div", "text-sm sm:text-base font-bold", "📷 מצלמה ברצף (מצלמה אחורית)");
+    var countBadge = el("div", "rounded-full bg-blue-600 px-3 py-1 text-xs font-bold", "0 תמונות");
+    topBar.appendChild(titleEl);
+    topBar.appendChild(countBadge);
+
+    var videoWrap = el("div", "relative my-2 flex-1 flex items-center justify-center overflow-hidden rounded-2xl bg-black");
+    var video = document.createElement("video");
+    video.setAttribute("playsinline", "");
+    video.setAttribute("autoplay", "");
+    video.muted = true;
+    video.className = "max-h-full max-w-full rounded-xl object-contain";
+    videoWrap.appendChild(video);
+
+    var thumbsStrip = el("div", "flex gap-2 overflow-x-auto py-2 min-h-[68px]");
+
+    var ctrlBar = el("div", "flex flex-wrap items-center justify-center gap-2.5 pt-2");
+    var snapBtn = el("button", "rounded-2xl bg-blue-600 hover:bg-blue-700 px-5 py-3 text-sm font-extrabold text-white shadow-lg", "📸 צלם תמונה");
+    var flipBtn = el("button", "rounded-2xl border border-white/25 bg-white/10 hover:bg-white/20 px-4 py-3 text-sm font-bold", "🔄 החלף מצלמה");
+    var doneBtn = el("button", "rounded-2xl bg-emerald-600 hover:bg-emerald-700 px-5 py-3 text-sm font-extrabold text-white shadow-lg", "✓ סיום וסריקה");
+    var cancelBtn = el("button", "rounded-2xl border border-white/20 bg-transparent px-4 py-3 text-sm font-semibold text-slate-300", "ביטול");
+
+    snapBtn.type = "button";
+    flipBtn.type = "button";
+    doneBtn.type = "button";
+    cancelBtn.type = "button";
+
+    ctrlBar.appendChild(snapBtn);
+    ctrlBar.appendChild(flipBtn);
+    ctrlBar.appendChild(doneBtn);
+    ctrlBar.appendChild(cancelBtn);
+
+    overlay.appendChild(topBar);
+    overlay.appendChild(videoWrap);
+    overlay.appendChild(thumbsStrip);
+    overlay.appendChild(ctrlBar);
+    document.body.appendChild(overlay);
+
+    function stopStream() {
+      if (stream) {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        stream = null;
+      }
+    }
+
+    function cleanupOverlay() {
+      stopStream();
+      previewUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+      overlay.remove();
+    }
+
+    async function startCameraStream() {
+      stopStream();
+      var constraintsList = facing === "environment"
+        ? [
+            { video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
+            { video: { facingMode: "environment" }, audio: false },
+            { video: true, audio: false }
+          ]
+        : [
+            { video: { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+            { video: true, audio: false }
+          ];
+
+      for (var i = 0; i < constraintsList.length; i++) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraintsList[i]);
+          video.srcObject = stream;
+          await video.play();
+          titleEl.textContent = facing === "environment" ? "📷 מצלמה ברצף (מצלמה אחורית)" : "📷 מצלמה ברצף (מצלמה קדמית)";
+          return true;
+        } catch (e) {}
+      }
+      toast("לא ניתן להפעיל את המצלמה. ודא שאישרת הרשאת מצלמה ושהאתר פתוח ב-HTTPS.");
+      cleanupOverlay();
+      return false;
+    }
+
+    snapBtn.addEventListener("click", function () {
+      if (!video.videoWidth || !video.videoHeight) return;
+      var canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      var ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      canvas.toBlob(function (blob) {
+        if (!blob) return;
+        capturedBlobs.push(blob);
+        countBadge.textContent = capturedBlobs.length + " תמונות";
+
+        var u = URL.createObjectURL(blob);
+        previewUrls.push(u);
+        var thumb = document.createElement("img");
+        thumb.src = u;
+        thumb.className = "h-14 w-11 shrink-0 rounded-lg border border-white/30 object-cover";
+        thumbsStrip.appendChild(thumb);
+        thumbsStrip.scrollLeft = thumbsStrip.scrollWidth;
+      }, "image/jpeg", 0.92);
+    });
+
+    flipBtn.addEventListener("click", function () {
+      facing = facing === "environment" ? "user" : "environment";
+      startCameraStream();
+    });
+
+    doneBtn.addEventListener("click", function () {
+      var resultBlobs = capturedBlobs.slice();
+      cleanupOverlay();
+      if (resultBlobs.length && typeof onFinishCallback === "function") {
+        onFinishCallback(resultBlobs);
+      }
+    });
+
+    cancelBtn.addEventListener("click", function () {
+      cleanupOverlay();
+    });
+
+    await startCameraStream();
+  }
+
+  /* רענון רשימת הספקים עבור מצב חיפוש לפי ספק */
+  function renderSupplierSearchControls() {
+    var supEntries = Object.keys(DB.suppliers).map(function (sid) {
+      var s = DB.suppliers[sid];
+      return {
+        sid: sid,
+        name: s.name,
+        count: Object.keys(s.items || {}).length
+      };
+    }).sort(function (a, b) {
+      return a.name.localeCompare(b.name, "he");
+    });
+
+    var sel = $("supplierSelect");
+    var dl = $("suppliersDatalist");
+    var chips = $("supplierChipsWrap");
+    if (!sel || !dl || !chips) return;
+
+    sel.textContent = "";
+    var defaultOpt = el("option", null, supEntries.length ? "— בחר ספק מהרשימה (" + supEntries.length + ") —" : "— עדיין אין ספקים שמורים —");
+    defaultOpt.value = "";
+    sel.appendChild(defaultOpt);
+
+    dl.textContent = "";
+    chips.textContent = "";
+
+    var typedFilter = norm($("supplierTypeInput").value || "");
+
+    supEntries.forEach(function (entry) {
+      var opt = el("option", null, entry.name + " (" + entry.count + " מוצרים)");
+      opt.value = entry.sid;
+      sel.appendChild(opt);
+
+      var dOpt = document.createElement("option");
+      dOpt.value = entry.name;
+      dl.appendChild(dOpt);
+
+      if (!typedFilter || norm(entry.name).indexOf(typedFilter) > -1) {
+        var isSelected = selectedSupplierId === entry.sid;
+        var chip = el(
+          "button",
+          isSelected
+            ? "rounded-full bg-blue-600 px-3 py-1 text-xs font-bold text-white shadow-sm transition"
+            : "rounded-full border border-[var(--bd)] bg-[var(--card)] hover:border-blue-500 px-3 py-1 text-xs font-semibold transition",
+          entry.name + " (" + entry.count + ")"
+        );
+        chip.type = "button";
+        chip.addEventListener("click", function () {
+          selectedSupplierId = entry.sid;
+          sel.value = entry.sid;
+          $("supplierTypeInput").value = entry.name;
+          renderSupplierSearchControls();
+          renderComparison();
+        });
+        chips.appendChild(chip);
+      }
+    });
+
+    if (selectedSupplierId && DB.suppliers[selectedSupplierId]) {
+      sel.value = selectedSupplierId;
+      $("withinSupplierFilterWrap").classList.remove("hidden");
+    } else {
+      selectedSupplierId = "";
+      sel.value = "";
+      $("withinSupplierFilterWrap").classList.add("hidden");
+    }
+  }
+
+  /* רנדור טבלת השוואת מוצרים */
+  function renderComparison() {
+    var map = allOffers();
+    var allKeys = Object.keys(map);
+    var tbody = $("cmpTbody");
+    tbody.textContent = "";
+
+    var filteredKeys = [];
+
+    if (searchMode === "supplier") {
+      if (!selectedSupplierId || !DB.suppliers[selectedSupplierId]) {
+        $("cmpStats").textContent = "בחר ספק מהרשימה או הקלד את שמו כדי להציג את כל מוצריו";
+        var promptTr = el("tr");
+        var promptTd = el("td", "p-6 text-center text-sm text-[var(--mu)]", "בחר ספק למעלה (מהרשימה הנפתחת, מהתגיות או בהקלדה) כדי להציג את כל המוצרים שלו.");
+        promptTd.colSpan = 4;
+        promptTr.appendChild(promptTd);
+        tbody.appendChild(promptTr);
+        return;
+      }
+
+      var subQ = norm($("withinSupplierSearchInput").value || "");
+      filteredKeys = allKeys.filter(function (k) {
+        var entry = map[k];
+        var belongsToSup = entry.list.some(function (o) { return o.sid === selectedSupplierId; });
+        if (!belongsToSup) return false;
+        if (!subQ) return true;
+        return (
+          norm(entry.name).indexOf(subQ) > -1 ||
+          norm(entry.nickname).indexOf(subQ) > -1 ||
+          entry.list.some(function (o) { return o.sid === selectedSupplierId && norm(o.sku).indexOf(subQ) > -1; })
+        );
+      });
+    } else {
+      var q = norm($("searchInput").value || "");
+      filteredKeys = allKeys.filter(function (k) {
+        if (!q) return true;
+        var entry = map[k];
+        if (k.indexOf(q) > -1 || norm(entry.name).indexOf(q) > -1 || norm(entry.nickname).indexOf(q) > -1) return true;
+        return entry.list.some(function (o) {
+          return norm(o.sku).indexOf(q) > -1 || norm(o.s).indexOf(q) > -1;
+        });
+      });
+    }
+
+    filteredKeys.sort(function (a, b) {
+      var titleA = map[a].nickname || map[a].name;
+      var titleB = map[b].nickname || map[b].name;
+      return titleA.localeCompare(titleB, "he");
+    });
+
+    if (searchMode === "supplier" && selectedSupplierId && DB.suppliers[selectedSupplierId]) {
+      $("cmpStats").textContent = "ספק: " + DB.suppliers[selectedSupplierId].name + " · מוצגים " + filteredKeys.length + " מוצרים";
+    } else {
+      $("cmpStats").textContent = filteredKeys.length + " מוצרים (מתוך " + allKeys.length + ") · " + Object.keys(DB.suppliers).length + " ספקים";
+    }
+
+    if (!filteredKeys.length) {
+      var emptyTr = el("tr");
+      var emptyTd = el("td", "p-6 text-center text-sm text-[var(--mu)]", "לא נמצאו מוצרים תואמים לחיפוש.");
+      emptyTd.colSpan = 4;
+      emptyTr.appendChild(emptyTd);
+      tbody.appendChild(emptyTr);
+      return;
+    }
+
+    filteredKeys.forEach(function (k) {
+      var prod = map[k];
+      var offersToShow = searchMode === "supplier"
+        ? prod.list.filter(function (o) { return o.sid === selectedSupplierId; })
+        : prod.list.slice().sort(function (a, b) { return a.price - b.price; });
+
+      var rowEls = [];
+      var skusForProd = prod.list.map(function (o) { return o.sku; }).filter(Boolean);
+
+      offersToShow.forEach(function (offer, idx) {
+        var isCheapest = searchMode === "general" && idx === 0 && offersToShow.length > 1;
+        var tr = el("tr", "cursor-pointer hover:bg-blue-500/5 transition");
+
+        var tdName = el("td", "p-3 align-top");
+        if (idx === 0) {
+          var nameRow = el("div", "flex items-start justify-between gap-2");
+          var textStack = el("div", "space-y-0.5");
+
+          if (prod.nickname) {
+            textStack.appendChild(el("div", "font-extrabold text-blue-600 dark:text-blue-400", prod.nickname));
+            textStack.appendChild(el("div", "text-xs text-[var(--mu)]", "בחשבונית: " + prod.name));
+          } else {
+            textStack.appendChild(el("div", "font-semibold", prod.name));
+          }
+
+          var editBtn = el("button", "shrink-0 rounded-lg border border-[var(--bd)] bg-[var(--card-2)] hover:border-blue-500 px-2 py-1 text-xs font-semibold text-[var(--mu)] hover:text-blue-600 transition", "✏️ שם מוכר");
+          editBtn.type = "button";
+          editBtn.title = "הוסף שם מוכר או ערוך את שם המוצר";
+          editBtn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            openEditProductModal(prod.canonKey, prod.name, prod.nickname, skusForProd);
+          });
+
+          nameRow.appendChild(textStack);
+          nameRow.appendChild(editBtn);
+          tdName.appendChild(nameRow);
+        }
+
+        var tdSku = el("td", "p-3 text-xs text-[var(--mu)]", offer.sku || "—");
+        var tdSup = el("td", "p-3 " + (isCheapest ? "best-price" : ""), offer.s);
+        var tdPrice = el("td", "p-3 " + (isCheapest ? "best-price" : "font-semibold"), fmt(offer.price) + (isCheapest ? " ✓ הכי זול" : ""));
+
+        tr.appendChild(tdName);
+        tr.appendChild(tdSku);
+        tr.appendChild(tdSup);
+        tr.appendChild(tdPrice);
+        tbody.appendChild(tr);
+        rowEls.push(tr);
+      });
+
+      var detTr = el("tr", "hidden bg-[var(--card-2)]");
+      var detTd = el("td", "p-3 text-xs text-[var(--mu)]");
+      detTd.colSpan = 4;
+      offersToShow.forEach(function (offer) {
+        var histStr = (offer.hist || []).map(function (h) {
+          return fmt(h[0]) + " (" + h[1] + ")";
+        }).join(" ← ");
+        detTd.appendChild(el("div", "py-0.5", offer.s + ": " + (histStr || fmt(offer.price))));
+      });
+      detTr.appendChild(detTd);
+      tbody.appendChild(detTr);
+
+      rowEls.forEach(function (r) {
+        r.addEventListener("click", function () {
+          detTr.classList.toggle("hidden");
+        });
+      });
+    });
+  }
+
+  /* רנדור חובות פתוחים וחובות ששולמו */
+  function renderDebts() {
+    var openList = [];
+    var totalOpen = 0;
+    var perSupplier = {};
+
+    Object.keys(DB.suppliers).forEach(function (sid) {
+      var s = DB.suppliers[sid];
+      (s.docs || []).forEach(function (doc) {
+        var val = Number(doc.total || 0);
+        totalOpen += val;
+        perSupplier[s.name] = (perSupplier[s.name] || 0) + val;
+        openList.push({ sid: sid, sup: s, doc: doc, iso: isoOfDoc(doc) });
+      });
+    });
+
+    $("totalOpenDebt").textContent = fmt(totalOpen);
+    $("openCountBadge").textContent = openList.length;
+
+    var bySupBox = $("debtBySupplier");
+    bySupBox.textContent = "";
+    var supNames = Object.keys(perSupplier).sort(function (a, b) { return a.localeCompare(b, "he"); });
+    if (!supNames.length) {
+      bySupBox.appendChild(el("div", "py-2 text-xs text-[var(--mu)]", "אין יתרות פתוחות לפי ספק."));
+    } else {
+      supNames.forEach(function (n) {
+        var row = el("div", "flex items-center justify-between py-2 text-sm");
+        row.appendChild(el("span", "font-medium", n));
+        row.appendChild(el("span", "font-bold", fmt(perSupplier[n])));
+        bySupBox.appendChild(row);
+      });
+    }
+
+    var openWrap = $("openDebtsWrap");
+    openWrap.textContent = "";
+
+    if (!openList.length) {
+      var emptyCard = el("div", "app-card p-6 text-center text-sm text-[var(--mu)]", "אין חובות פתוחים כרגע 🎉");
+      openWrap.appendChild(emptyCard);
+    } else {
+      openList.sort(function (a, b) {
+        return b.iso.localeCompare(a.iso) || a.sup.name.localeCompare(b.sup.name, "he");
+      });
+
+      var groups = {};
+      openList.forEach(function (entry) {
+        var mk = entry.iso.slice(0, 7);
+        if (!groups[mk]) groups[mk] = [];
+        groups[mk].push(entry);
+      });
+
+      Object.keys(groups).sort().reverse().forEach(function (mk) {
+        var gList = groups[mk];
+        var subSum = gList.reduce(function (acc, e) { return acc + Number(e.doc.total || 0); }, 0);
+        var monthTitle = "";
+        try {
+          monthTitle = new Date(mk + "-01T12:00:00").toLocaleDateString("he-IL", { month: "long", year: "numeric" });
+        } catch (e) {
+          monthTitle = mk;
+        }
+
+        var card = el("div", "app-card p-4 space-y-2.5");
+        card.appendChild(el("h3", "text-sm sm:text-base font-extrabold border-b border-[var(--bd)] pb-2", monthTitle + " · " + fmt(subSum)));
+
+        gList.forEach(function (entry) {
+          var row = el("div", "flex flex-wrap items-center justify-between gap-2 py-2 border-b last:border-b-0 border-[var(--bd)] text-sm");
+          var info = el("div", "space-y-0.5");
+          info.appendChild(el("div", "font-bold", entry.sup.name + " · " + fmt(entry.doc.total)));
+          info.appendChild(el("div", "text-xs text-[var(--mu)]", (entry.doc.inv ? "חשבונית " + entry.doc.inv + " · " : "") + "תאריך: " + dspDate(entry.iso)));
+
+          var paidBtn = el("button", "rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white transition", "שולם");
+          paidBtn.type = "button";
+          paidBtn.addEventListener("click", async function () {
+            var ok = await confirmAction(
+              "להעביר את החוב של " + entry.sup.name + " (" + fmt(entry.doc.total) + ") אל 'חובות ששולמו'?",
+              "סימון חוב כשולם"
+            );
+            if (!ok) return;
+
+            entry.sup.docs = (entry.sup.docs || []).filter(function (d) { return d !== entry.doc; });
+            DB.paidDocs = DB.paidDocs || [];
+            DB.paidDocs.unshift({
+              id: entry.doc.id || uid("paid"),
+              sid: entry.sid,
+              supplierName: entry.sup.name,
+              inv: entry.doc.inv || "",
+              docDate: dspDate(entry.iso),
+              paidDate: dspDate(isoToday()),
+              total: Number(entry.doc.total || 0)
+            });
+
+            saveData();
+            renderDebts();
+            toast("החוב הועבר ל'חובות ששולמו'");
+          });
+
+          row.appendChild(info);
+          row.appendChild(paidBtn);
+          card.appendChild(row);
+        });
+
+        openWrap.appendChild(card);
+      });
+    }
+
+    /* רנדור תא "חובות ששולמו" עם כפתור מחיקה לכל שורה */
+    DB.paidDocs = DB.paidDocs || [];
+    $("paidCountBadge").textContent = DB.paidDocs.length;
+    var totalPaid = DB.paidDocs.reduce(function (acc, p) { return acc + Number(p.total || 0); }, 0);
+    $("totalPaidSum").textContent = fmt(totalPaid);
+
+    var paidListEl = $("paidDebtsList");
+    paidListEl.textContent = "";
+
+    if (!DB.paidDocs.length) {
+      paidListEl.appendChild(el("div", "py-6 text-center text-sm text-[var(--mu)]", "עדיין לא נרשמו חובות ששולמו."));
+    } else {
+      DB.paidDocs.forEach(function (p, idx) {
+        var row = el("div", "flex flex-wrap items-center justify-between gap-2 py-3 text-sm");
+        var left = el("div", "space-y-0.5");
+        left.appendChild(el("div", "font-bold", p.supplierName + " · " + fmt(p.total)));
+        left.appendChild(
+          el(
+            "div",
+            "text-xs text-[var(--mu)]",
+            (p.inv ? "חשבונית " + p.inv + " · " : "") +
+            "תאריך מסמך: " + (p.docDate || "—") +
+            " · שולם בתאריך: " + (p.paidDate || dspDate(isoToday()))
+          )
+        );
+
+        var actions = el("div", "flex items-center gap-2");
+        var restoreBtn = el("button", "rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-1.5 text-xs font-semibold hover:border-blue-500", "החזר לפתוחים");
+        restoreBtn.type = "button";
+        restoreBtn.addEventListener("click", async function () {
+          var ok = await confirmAction("להחזיר את החוב של " + p.supplierName + " (" + fmt(p.total) + ") לחובות פתוחים?", "החזרה לחוב פתוח");
+          if (!ok) return;
+          var targetSid = ensureSupplier(p.supplierName);
+          var parsedIso = parseDateInput(p.docDate) || isoToday();
+          DB.suppliers[targetSid].docs.push({
+            id: uid("doc"),
+            total: Number(p.total || 0),
+            iso: parsedIso,
+            date: dspDate(parsedIso),
+            inv: p.inv || ""
+          });
+          DB.paidDocs.splice(idx, 1);
+          saveData();
+          renderDebts();
+          toast("החוב הוחזר לחובות הפתוחים");
+        });
+
+        var delBtn = el("button", "rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-400", "🗑️ מחק שורה");
+        delBtn.type = "button";
+        delBtn.addEventListener("click", async function () {
+          var ok = await confirmAction("למחוק לצמיתות את שורת התשלום של " + p.supplierName + " (" + fmt(p.total) + ")?", "מחיקת שורת תשלום");
+          if (!ok) return;
+          DB.paidDocs.splice(idx, 1);
+          saveData();
+          renderDebts();
+          toast("השורה נמחקה מחובות ששולמו");
+        });
+
+        actions.appendChild(restoreBtn);
+        actions.appendChild(delBtn);
+        row.appendChild(left);
+        row.appendChild(actions);
+        paidListEl.appendChild(row);
+      });
+    }
+  }
+
+  /* רנדור אפשרויות איחוד שמות */
+  function renderMergeOptions() {
+    var type = $("mergeType").value;
+    var options = [];
+    if (type === "p") {
+      var m = allOffers();
+      options = Object.keys(m).map(function (k) { return [k, m[k].name]; });
+    } else {
+      options = Object.keys(DB.suppliers).map(function (id) { return [id, DB.suppliers[id].name]; });
+    }
+    options.sort(function (a, b) { return a[1].localeCompare(b[1], "he"); });
+
+    ["mergeFrom", "mergeTo"].forEach(function (selId) {
+      var sel = $(selId);
+      sel.textContent = "";
+      options.forEach(function (opt) {
+        var o = el("option", null, opt[1]);
+        o.value = opt[0];
+        sel.appendChild(o);
+      });
+    });
+  }
+
+  function repointAliasMap(map, fromKey, toKey) {
+    Object.keys(map).forEach(function (k) {
+      if (map[k] === fromKey) map[k] = toKey;
+    });
+  }
+
+  async function executeMerge() {
+    var type = $("mergeType").value;
+    var a = $("mergeFrom").value;
+    var b = $("mergeTo").value;
+    if (!a || !b || a === b) {
+      toast("בחר שני פריטים שונים לאיחוד");
+      return;
+    }
+    var nameA = $("mergeFrom").selectedOptions[0].textContent;
+    var nameB = $("mergeTo").selectedOptions[0].textContent;
+    var ok = await confirmAction("לאחד את \"" + nameA + "\" אל \"" + nameB + "\"?", "איחוד שמות");
+    if (!ok) return;
+
+    if (type === "p") {
+      Object.keys(DB.suppliers).forEach(function (sid) {
+        var items = DB.suppliers[sid].items || {};
+        if (items[a]) {
+          if (items[b]) {
+            items[b].hist = (items[b].hist || []).concat(items[a].hist || []);
+          } else {
+            items[b] = items[a];
+            items[b].name = nameB;
+          }
+          delete items[a];
+        }
+      });
+      DB.alias.p[a] = b;
+      repointAliasMap(DB.alias.p, a, b);
+    } else {
+      var supA = DB.suppliers[a];
+      var supB = DB.suppliers[b];
+      if (supA && supB) {
+        Object.keys(supA.items || {}).forEach(function (k) {
+          if (supB.items[k]) {
+            supB.items[k].hist = (supB.items[k].hist || []).concat(supA.items[k].hist || []);
+          } else {
+            supB.items[k] = supA.items[k];
+          }
+        });
+        supB.docs = (supB.docs || []).concat(supA.docs || []);
+        DB.alias.s[norm(supA.name)] = b;
+        delete DB.suppliers[a];
+        repointAliasMap(DB.alias.s, a, b);
+      }
+    }
+
+    saveData();
+    renderAll();
+    toast("האיחוד הושלם");
+  }
+
+  function renderAll() {
+    renderSupplierSearchControls();
+    renderComparison();
+    renderDebts();
+    renderMergeOptions();
+  }
+
+  /* ייצוא לאקסל (SheetJS) */
+  function exportExcel() {
+    if (!window.XLSX) {
+      toast("ספריית האקסל אינה זמינה כרגע");
+      return;
+    }
+    var pricesSheet = [["שם מוכר (אישי)", "תיאור מוצר בחשבונית", "מק״ט", "ספק", "מחיר ליחידה", "מחיר קודם", "עודכן"]];
+    var histSheet = [["שם מוכר (אישי)", "תיאור מוצר", "מק״ט", "ספק", "מחיר ליחידה", "תאריך"]];
+    var openSheet = [["ספק", "חשבונית", "תאריך", "סכום כולל מע״מ"]];
+    var paidSheet = [["ספק", "חשבונית", "תאריך מסמך", "תאריך תשלום", "סכום ששולם"]];
+
+    Object.keys(DB.suppliers).forEach(function (sid) {
+      var s = DB.suppliers[sid];
+      Object.keys(s.items || {}).forEach(function (k) {
+        var it = s.items[k];
+        var canon = DB.alias.p[k] || k;
+        var nick = it.nickname || DB.customNames[canon] || DB.customNames[k] || "";
+        pricesSheet.push([nick, it.name, it.sku || "", s.name, it.price, it.prev || "", it.date || ""]);
+        (it.hist || []).forEach(function (h) {
+          histSheet.push([nick, it.name, it.sku || "", s.name, h[0], h[1]]);
+        });
+      });
+      (s.docs || []).forEach(function (d) {
+        openSheet.push([s.name, d.inv || "", dspDate(isoOfDoc(d)), d.total]);
+      });
+    });
+
+    (DB.paidDocs || []).forEach(function (p) {
+      paidSheet.push([p.supplierName, p.inv || "", p.docDate || "", p.paidDate || "", p.total]);
+    });
+
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(pricesSheet), "מחירים");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(histSheet), "היסטוריה");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(openSheet), "חובות פתוחים");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(paidSheet), "חובות ששולמו");
+    wb.Workbook = { Views: [{ RTL: true }] };
+
+    XLSX.writeFile(wb, "מעקב-מחירים-" + isoToday() + ".xlsx");
+    toast("קובץ האקסל הורד");
+  }
+
+  /* חיבור אירועים */
+  function bindEvents() {
+    document.querySelectorAll(".nav-tab").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var target = btn.getAttribute("data-tab");
+        document.querySelectorAll(".nav-tab").forEach(function (b) {
+          var active = b === btn;
+          b.className = active
+            ? "nav-tab rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shrink-0 transition"
+            : "nav-tab rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-sm font-semibold text-[var(--mu)] shrink-0 transition";
+        });
+        ["scan", "cmp", "sup", "cfg"].forEach(function (sec) {
+          $("tab-" + sec).classList.toggle("hidden", sec !== target);
+        });
+      });
+    });
+
+    $("subTabOpen").addEventListener("click", function () {
+      $("openDebtsWrap").classList.remove("hidden");
+      $("paidDebtsWrap").classList.add("hidden");
+      $("subTabOpen").className = "rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white";
+      $("subTabPaid").className = "rounded-xl border border-[var(--bd)] bg-[var(--card)] px-4 py-2 text-sm font-bold text-[var(--mu)]";
+    });
+
+    $("subTabPaid").addEventListener("click", function () {
+      $("paidDebtsWrap").classList.remove("hidden");
+      $("openDebtsWrap").classList.add("hidden");
+      $("subTabPaid").className = "rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white";
+      $("subTabOpen").className = "rounded-xl border border-[var(--bd)] bg-[var(--card)] px-4 py-2 text-sm font-bold text-[var(--mu)]";
+    });
+
+    $("burstCamBtn").addEventListener("click", function () {
+      openBurstCamera(function (blobs) {
+        addFilesToPending(blobs);
+      });
+    });
+
+    $("addPageBtn").addEventListener("click", function () {
+      openBurstCamera(function (blobs) {
+        if (currentDraft) {
+          runOcrOnFiles(blobs, true);
+        } else {
+          addFilesToPending(blobs);
+        }
+      });
+    });
+
+    $("addMoreToPendingBtn").addEventListener("click", function () {
+      openBurstCamera(function (blobs) {
+        addFilesToPending(blobs);
+      });
+    });
+
+    $("draftAddPageCamBtn").addEventListener("click", function () {
+      openBurstCamera(function (blobs) {
+        runOcrOnFiles(blobs, true);
+      });
+    });
+
+    $("draftAddPageFile").addEventListener("change", function (e) {
+      var fs = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (fs.length) runOcrOnFiles(fs, true);
+    });
+
+    $("quickCamInput").addEventListener("change", function (e) {
+      var fs = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (fs.length) addFilesToPending(fs);
+    });
+
+    $("galleryInput").addEventListener("change", function (e) {
+      var fs = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (fs.length) addFilesToPending(fs);
+    });
+
+    document.addEventListener("paste", function (e) {
+      var files = Array.from((e.clipboardData && e.clipboardData.files) || []).filter(function (f) {
+        return /^image\//.test(f.type);
+      });
+      if (files.length) addFilesToPending(files);
+    });
+
+    $("scanPendingBtn").addEventListener("click", function () {
+      if (!pendingFiles.length) return;
+      var batch = pendingFiles.slice();
+      pendingFiles = [];
+      renderPending();
+      runOcrOnFiles(batch, false);
+    });
+
+    $("clearPendingBtn").addEventListener("click", function () {
+      pendingFiles = [];
+      renderPending();
+    });
+
+    $("manualDraftBtn").addEventListener("click", function () {
+      extraPagesForCurrentDoc = [];
+      openDraft({
+        supplier: "",
+        invoice: "",
+        date: isoToday(),
+        total: null,
+        items: [{ name: "", sku: "", qty: 1, price: 0, line: 0 }],
+        rawText: "הזנה ידנית"
+      });
+    });
+
+    $("dAddItemBtn").addEventListener("click", function () {
+      if (!currentDraft) return;
+      currentDraft.items = currentDraft.items || [];
+      currentDraft.items.push({ name: "", sku: "", qty: 1, price: 0, line: 0 });
+      renderDraftItems();
+    });
+
+    $("draftCancelBtn").addEventListener("click", function () {
+      currentDraft = null;
+      extraPagesForCurrentDoc = [];
+      $("draftCard").classList.add("hidden");
+    });
+
+    $("draftSaveBtn").addEventListener("click", commitDraft);
+
+    /* בורר מצב חיפוש מוצרים (כללי / לפי ספק) */
+    $("modeGeneralBtn").addEventListener("click", function () {
+      searchMode = "general";
+      $("modeGeneralBtn").className = "rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white transition";
+      $("modeSupplierBtn").className = "rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-xs sm:text-sm font-bold text-[var(--mu)] transition";
+      $("generalSearchPanel").classList.remove("hidden");
+      $("supplierSearchPanel").classList.add("hidden");
+      renderComparison();
+    });
+
+    $("modeSupplierBtn").addEventListener("click", function () {
+      searchMode = "supplier";
+      $("modeSupplierBtn").className = "rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white transition";
+      $("modeGeneralBtn").className = "rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-xs sm:text-sm font-bold text-[var(--mu)] transition";
+      $("supplierSearchPanel").classList.remove("hidden");
+      $("generalSearchPanel").classList.add("hidden");
+      renderSupplierSearchControls();
+      renderComparison();
+    });
+
+    $("supplierSelect").addEventListener("change", function () {
+      selectedSupplierId = $("supplierSelect").value || "";
+      if (selectedSupplierId && DB.suppliers[selectedSupplierId]) {
+        $("supplierTypeInput").value = DB.suppliers[selectedSupplierId].name;
+      } else {
+        $("supplierTypeInput").value = "";
+      }
+      renderSupplierSearchControls();
+      renderComparison();
+    });
+
+    $("supplierTypeInput").addEventListener("input", function () {
+      var val = $("supplierTypeInput").value || "";
+      var nVal = norm(val);
+      if (!nVal) {
+        selectedSupplierId = "";
+        renderSupplierSearchControls();
+        renderComparison();
+        return;
+      }
+      var exactSid = Object.keys(DB.suppliers).find(function (sid) {
+        return norm(DB.suppliers[sid].name) === nVal;
+      });
+      if (exactSid) {
+        selectedSupplierId = exactSid;
+      } else {
+        var partialMatches = Object.keys(DB.suppliers).filter(function (sid) {
+          return norm(DB.suppliers[sid].name).indexOf(nVal) > -1;
+        });
+        if (partialMatches.length === 1) {
+          selectedSupplierId = partialMatches[0];
+        }
+      }
+      renderSupplierSearchControls();
+      renderComparison();
+    });
+
+    $("withinSupplierSearchInput").addEventListener("input", renderComparison);
+    $("searchInput").addEventListener("input", renderComparison);
+    $("mergeType").addEventListener("change", renderMergeOptions);
+    $("mergeExecBtn").addEventListener("click", executeMerge);
+    $("expBtn").addEventListener("click", exportExcel);
+    $("themeBtn").addEventListener("click", toggleTheme);
+
+    $("addManualDebtBtn").addEventListener("click", async function () {
+      var supRes = await showModal({
+        title: "הוספת חוב ידנית",
+        message: "הזן את שם הספק:",
+        input: "",
+        placeholder: "לדוגמה: אסם",
+        buttons: ["המשך", "ביטול"]
+      });
+      if (supRes.index !== 0 || !supRes.value) return;
+
+      var amtRes = await showModal({
+        title: "סכום החוב",
+        message: "הזן סכום כולל מע״מ (₪):",
+        input: "",
+        placeholder: "0.00",
+        buttons: ["המשך", "ביטול"]
+      });
+      var amt = num(amtRes.value);
+      if (amtRes.index !== 0 || amt === null || amt <= 0) {
+        toast("יש להזין סכום חיובי תקין");
+        return;
+      }
+
+      var invRes = await showModal({
+        title: "מספר חשבונית",
+        message: "מספר חשבונית (אפשר להשאיר ריק):",
+        input: "",
+        placeholder: "אופציונלי",
+        buttons: ["שמור חוב", "ביטול"]
+      });
+      if (invRes.index !== 0) return;
+
+      var sid = ensureSupplier(supRes.value);
+      var today = isoToday();
+      DB.suppliers[sid].docs = DB.suppliers[sid].docs || [];
+      DB.suppliers[sid].docs.push({
+        id: uid("doc"),
+        total: amt,
+        iso: today,
+        date: dspDate(today),
+        inv: invRes.value
+      });
+      saveData();
+      renderDebts();
+      toast("החוב הוסף בהצלחה");
+    });
+
+    $("exportJsonBtn").addEventListener("click", function () {
+      var blob = new Blob([JSON.stringify(DB, null, 2)], { type: "application/json" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "גיבוי-מעקב-מחירים-" + isoToday() + ".json";
+      a.click();
+      toast("קובץ הגיבוי הורד");
+    });
+
+    $("importJsonInput").addEventListener("change", function (e) {
+      var file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = async function () {
+        try {
+          var parsed = JSON.parse(String(reader.result || "{}"));
+          if (!parsed || typeof parsed !== "object" || !parsed.suppliers) {
+            toast("קובץ הגיבוי אינו תקין");
+            return;
+          }
+          var ok = await confirmAction("לשחזר את הנתונים מהקובץ? הנתונים הנוכחיים יוחלפו.", "שחזור גיבוי");
+          if (!ok) return;
+          DB.suppliers = parsed.suppliers || {};
+          DB.paidDocs = Array.isArray(parsed.paidDocs) ? parsed.paidDocs : [];
+          DB.alias = parsed.alias || { p: {}, s: {} };
+          DB.customNames = parsed.customNames || {};
+          saveData();
+          renderAll();
+          toast("הגיבוי שוחזר בהצלחה");
+        } catch (err) {
+          toast("שגיאה בקריאת קובץ ה-JSON");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    $("saveApiKeyBtn").addEventListener("click", function () {
+      var val = ($("apiKeyInput").value || "").trim();
+      try { localStorage.setItem(LS_API, val); } catch (e) {}
+      toast(val ? "מפתח ה-API נשמר מקומית" : "נשמר מצב OCR מקומי מלא (ללא מפתח חיצוני)");
+    });
+
+    $("resetAllBtn").addEventListener("click", async function () {
+      var ok = await confirmAction(
+        "למחוק את כל הספקים, המוצרים, החובות הפתוחים והחובות ששולמו?",
+        "איפוס כל הנתונים"
+      );
+      if (!ok) return;
+      DB = { suppliers: {}, paidDocs: [], alias: { p: {}, s: {} }, customNames: {} };
+      selectedSupplierId = "";
+      saveData();
+      renderAll();
+      toast("כל הנתונים אופסו");
+    });
+  }
+
+  initTheme();
+  initPwa();
+  loadData();
+  bindEvents();
+  renderAll();
+})();
+</script>
+</body>
+</html>
