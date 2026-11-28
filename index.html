@@ -1,2004 +1,674 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d4ed8">
-<title>מעקב מחירים, מוצרים וחובות</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script>
-  tailwind.config = {
-    darkMode: 'class',
-    theme: {
-      extend: {
-        fontFamily: {
-          sans: ['Heebo', 'system-ui', '-apple-system', 'Segoe UI', 'Arial', 'sans-serif']
-        }
-      }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>מעקב מחירים, מוצרים, ספקים וחובות — בדק בית ויזגאן</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #162033;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #f87171;
+      --warn: #fbbf24;
+      --border: #334155;
     }
-  };
-</script>
-<style>
-  :root {
-    --bg: #f3f5f9;
-    --card: #ffffff;
-    --card-2: #f8fafc;
-    --tx: #0f172a;
-    --mu: #64748b;
-    --bd: #e2e8f0;
-    --ac: #1d4ed8;
-    --up: #b91c1c;
-    --upb: #fef2f2;
-    --dn: #15803d;
-    --dnb: #f0fdf4;
-    --nw: #92400e;
-    --nwb: #fffbeb;
-    color-scheme: light;
-  }
-  html.dark {
-    --bg: #0c1017;
-    --card: #151b24;
-    --card-2: #1c2430;
-    --tx: #f1f5f9;
-    --mu: #94a3b8;
-    --bd: #2a3444;
-    --ac: #3b82f6;
-    --up: #f87171;
-    --upb: rgba(185, 28, 28, 0.18);
-    --dn: #4ade80;
-    --dnb: rgba(21, 128, 61, 0.18);
-    --nw: #fbbf24;
-    --nwb: rgba(146, 64, 14, 0.22);
-    color-scheme: dark;
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--tx);
-    font-family: 'Heebo', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--bd);
-    border-radius: 16px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
-  }
-  .subcard {
-    background: var(--card-2);
-    border: 1px solid var(--bd);
-    border-radius: 12px;
-  }
-  .alert-box {
-    border-radius: 12px;
-    padding: 10px 14px;
-    font-size: 13.5px;
-    font-weight: 500;
-    white-space: pre-line;
-    border: 1px solid transparent;
-  }
-  .alert-box.up { background: var(--upb); color: var(--up); border-color: rgba(185,28,28,0.22); }
-  .alert-box.dn { background: var(--dnb); color: var(--dn); border-color: rgba(21,128,61,0.22); }
-  .alert-box.nw { background: var(--nwb); color: var(--nw); border-color: rgba(146,64,14,0.22); }
-  .best-badge {
-    background: var(--dnb);
-    color: var(--dn);
-    border: 1px solid rgba(21,128,61,0.28);
-    border-radius: 999px;
-    padding: 2px 8px;
-    font-size: 11px;
-    font-weight: 800;
-    display: inline-block;
-  }
-  .toast-wrap {
-    position: fixed;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 120;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    width: min(92vw, 440px);
-    pointer-events: none;
-  }
-  .toast-item {
-    background: #0f172a;
-    color: #fff;
-    padding: 10px 16px;
-    border-radius: 12px;
-    font-size: 13.5px;
-    font-weight: 600;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.28);
-    text-align: center;
-  }
-  html.dark .toast-item { background: #f8fafc; color: #0f172a; }
-</style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      direction: rtl;
+      line-height: 1.55;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: 0.15s ease;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+
+    button.success {
+      background: var(--accent-2);
+      color: #052e16;
+      border-color: var(--accent-2);
+    }
+
+    main {
+      max-width: 1280px;
+      margin: 20px auto;
+      padding: 0 16px 48px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      font-family: inherit;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.92rem;
+    }
+
+    textarea {
+      min-height: 150px;
+      resize: vertical;
+    }
+
+    .ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      text-align: left;
+    }
+
+    .rtl-iso {
+      direction: rtl;
+      unicode-bidi: isolate;
+      text-align: right;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel-2);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 760px;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    th {
+      background: #0f172a;
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .neg {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    .pos {
+      color: var(--accent-2);
+      font-weight: 700;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .help {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
 </head>
 <body>
-  <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
-  <div id="modalRoot"></div>
-
-  <!-- כותרת עליונה -->
-  <header class="sticky top-0 z-30 border-b border-[var(--bd)] bg-[var(--card)]/95 backdrop-blur">
-    <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white text-xl shadow-sm">📦</div>
-        <div class="min-w-0">
-          <h1 class="text-base sm:text-xl font-extrabold tracking-tight truncate">מעקב מחירים, מוצרים וחובות</h1>
-          <p class="text-xs text-[var(--mu)] truncate">זיהוי ספק ותאריך אוטומטי · השוואת מחירים · חובות לפי חודש ותאריך</p>
-        </div>
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1>מעקב מחירים, מוצרים, ספקים וחובות — בדק בית ויזגאן</h1>
+        <div class="subtitle">תצוגה ברורה בעברית (RTL), הפרדת מק״טים ומספרים (LTR) ודף נפרד לכל המוצרים והמחירים</div>
       </div>
-
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button id="themeBtn" type="button" title="החלף תצוגה כהה/בהירה" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] p-2.5 text-sm hover:opacity-85 transition">🌓</button>
-        <button id="exportExcelBtn" type="button" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-2 text-xs sm:text-sm font-bold text-white shadow-sm transition">
-          ⬇️ ייצוא לאקסל
-        </button>
+      <div class="toolbar">
+        <button class="success" onclick="openStandaloneCatalog()">פתח דף מוצרים ומחירים נפרד</button>
+        <button onclick="exportCatalogCSV()">ייצוא מוצרים ומחירים (CSV)</button>
       </div>
     </div>
-
-    <!-- לשוניות ראשיות -->
-    <nav class="mx-auto flex max-w-6xl gap-1.5 overflow-x-auto px-4 pb-2.5 pt-0.5">
-      <button type="button" data-tab="scan" class="main-tab rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white shrink-0 transition">
-        📷 סריקה ודפי סוכנים
-      </button>
-      <button type="button" data-tab="products" class="main-tab rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-sm font-semibold text-[var(--mu)] shrink-0 transition">
-        🏷️ כל המוצרים והמחירים (א׳־ב׳)
-      </button>
-      <button type="button" data-tab="debts" class="main-tab rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-sm font-semibold text-[var(--mu)] shrink-0 transition">
-        💳 חובות לספקים / סוכנים
-      </button>
-      <button type="button" data-tab="settings" class="main-tab rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-sm font-semibold text-[var(--mu)] shrink-0 transition">
-        ⚙️ גיבוי והגדרות
-      </button>
-    </nav>
   </header>
 
-  <main class="mx-auto max-w-6xl px-4 pt-4 space-y-4">
-    <!-- לשונית 1: העלאת / צילום דפים ואישור אוטומטי -->
-    <section id="tab-scan" class="space-y-4">
-      <div class="card p-4 sm:p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <h2 class="text-base sm:text-lg font-extrabold">העלאת או צילום דפי מחירים וחשבוניות</h2>
-            <p class="text-xs sm:text-sm text-[var(--mu)]">ללא בחירת ספק מראש — המערכת מזהה אוטומטית ספק, תאריך, מספר חשבונית, מק״ט, מוצר, מחיר ליחידה וסכום כולל מע״מ.</p>
-          </div>
-          <span class="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-700 dark:text-blue-300">
-            <span class="h-2 w-2 rounded-full bg-blue-600"></span>
-            OCR מקומי בעברית + Gemini אופציונלי
-          </span>
+  <main>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="scan" onclick="switchTab('scan')">סריקה והדבקת מסמך</button>
+      <button class="tab-btn" data-tab="catalog" onclick="switchTab('catalog')">כל המוצרים והמחירים</button>
+      <button class="tab-btn" data-tab="debts" onclick="switchTab('debts')">חובות וזיכויים ספקים</button>
+    </div>
+
+    <!-- לשונית 1: סריקה והדבקת מסמך -->
+    <section id="tab-scan" class="card">
+      <h2>סריקה והדבקת טקסט חשבונית / זיכוי</h2>
+      <p class="help">הדבק כאן טקסט מתוך חשבונית או חשבונית מס זיכוי (כמו סמיט טולס / Hunter) או טען דוגמה לבדיקה. המערכת מנקה היפוכי כיווניות ומפרידה בין תיאור מוצר בעברית לבין מק״ט, כמות ומחיר.</p>
+
+      <div class="grid-2" style="margin-bottom: 12px;">
+        <div>
+          <label for="supplier-name">שם ספק</label>
+          <input id="supplier-name" type="text" value="סמיט טולס סחר בע״מ (Hunter)" class="rtl-iso" />
         </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <button id="burstCamBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-3 text-sm font-bold text-white shadow-sm transition">
-            <span>📸</span>
-            <span>מצלמה ברצף (אחורית)</span>
-          </button>
-
-          <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--bd)] bg-[var(--card-2)] hover:border-blue-500 px-4 py-3 text-sm font-bold transition">
-            <span>📱</span>
-            <span>צילום מהיר / העלאת דף</span>
-            <input id="quickCamInput" type="file" accept="image/*" capture="environment" class="hidden">
-          </label>
-
-          <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--bd)] bg-[var(--card-2)] hover:border-blue-500 px-4 py-3 text-sm font-bold transition">
-            <span>🖼️</span>
-            <span>בחירת קבצים / גלריה</span>
-            <input id="galleryInput" type="file" accept="image/*" multiple class="hidden">
-          </label>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          <label class="flex items-center gap-2 text-xs sm:text-sm text-[var(--mu)] cursor-pointer select-none">
-            <input id="autoScanChk" type="checkbox" checked class="h-4 w-4 rounded accent-blue-700">
-            <span>סרוק אוטומטית מיד לאחר בחירה או צילום</span>
-          </label>
-          <button id="manualDocBtn" type="button" class="text-xs sm:text-sm font-bold text-blue-700 dark:text-blue-400 hover:underline">
-            ✍️ הזנה ידנית של דף / חשבונית
-          </button>
-        </div>
-
-        <!-- תור תמונות ממתינות -->
-        <div id="pendingBox" class="hidden subcard p-3 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span id="pendingCount" class="text-sm font-bold"></span>
-            <div class="flex gap-2">
-              <button id="scanPendingBtn" type="button" class="rounded-lg bg-blue-700 hover:bg-blue-800 px-3.5 py-1.5 text-xs font-bold text-white">🔍 סרוק עכשיו</button>
-              <button id="clearPendingBtn" type="button" class="rounded-lg border border-[var(--bd)] bg-[var(--card)] px-3 py-1.5 text-xs font-semibold text-[var(--mu)]">נקה</button>
-            </div>
-          </div>
-          <div id="pendingThumbs" class="flex gap-2 overflow-x-auto pb-1"></div>
-        </div>
-
-        <!-- התקדמות והודעות -->
-        <div id="progressWrap" class="hidden space-y-1.5">
-          <div class="flex justify-between text-xs font-semibold text-[var(--mu)]">
-            <span id="statusText"></span>
-            <span id="statusPct">0%</span>
-          </div>
-          <div class="h-2.5 w-full overflow-hidden rounded-full bg-[var(--bd)]">
-            <div id="progressBar" class="h-full w-0 rounded-full bg-blue-700 transition-all duration-200"></div>
-          </div>
-        </div>
-        <div id="statusLine" class="text-xs sm:text-sm text-[var(--mu)] min-h-[18px]"></div>
-        <div id="alertsBox" class="space-y-2"></div>
-      </div>
-
-      <!-- פאנל אישור ואימות זיהוי (ספק, תאריך, מספר חשבונית, שורות וסכום כולל מע"מ) -->
-      <div id="verifyCard" class="hidden card p-4 sm:p-5 space-y-4 border-2 border-blue-600/40">
-        <div class="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--bd)] pb-3">
-          <div>
-            <h3 class="text-base sm:text-lg font-extrabold">אימות פרטים שזוהו מהדף</h3>
-            <p class="text-xs text-[var(--mu)]">ענה אם הספק והתאריך תואמים, תקן אם צריך, ובדוק שהשורות תואמות למחיר הכולל.</p>
-          </div>
-          <span id="knownSupBadge" class="hidden rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300"></span>
-        </div>
-
-        <!-- שאלת אימות ספק -->
-        <div id="supplierVerifyBox" class="subcard p-3.5 space-y-2.5">
-          <div id="supplierQuestionText" class="text-sm font-bold"></div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="supYesBtn" type="button" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-1.5 text-xs font-bold text-white">
-              ✓ כן, תואם
-            </button>
-            <button id="supNoBtn" type="button" class="rounded-xl border border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/20 px-4 py-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
-              ✏️ לא / שנה שם ספק
-            </button>
-          </div>
-          <div id="supEditRow" class="hidden pt-1 space-y-2">
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input id="vSupplier" type="text" placeholder="הזן שם ספק נוח וברור…" class="flex-1 rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2 text-sm font-semibold">
-              <button id="supApplyBtn" type="button" class="rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2 text-xs font-bold text-white">
-                אשר שם ספק
-              </button>
-            </div>
-            <label class="flex items-center gap-2 text-xs text-[var(--mu)] cursor-pointer select-none">
-              <input id="rememberSupAliasChk" type="checkbox" checked class="h-4 w-4 rounded accent-blue-700">
-              <span>זכור שם זה אוטומטית בפעמים הבאות שיופיע הספק המקורי מהמסמך</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- שאלת אימות תאריך + מספר חשבונית + סכום כולל מע"מ -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="subcard p-3 space-y-1.5">
-            <div class="flex items-center justify-between gap-1">
-              <label class="text-xs font-bold text-[var(--mu)]">האם התאריך נכון?</label>
-              <span id="dateMatchTag" class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">✓ מאושר</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <input id="vDate" type="text" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2 text-sm font-semibold">
-              <button id="dateConfirmBtn" type="button" title="אשר תאריך" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-2.5 py-2 text-xs font-bold text-white shrink-0">✓</button>
-            </div>
-            <div class="text-[11px] text-[var(--mu)]">פורמט: YYYY-MM-DD או יום.חודש.שנה</div>
-          </div>
-
-          <div class="subcard p-3 space-y-1.5">
-            <label class="block text-xs font-bold text-[var(--mu)]">מספר חשבונית / מסמך</label>
-            <input id="vInvoice" type="text" placeholder="לדוגמה: 10482" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2 text-sm font-semibold">
-            <div class="text-[11px] text-[var(--mu)]">יוצג ליד החוב בטבלת החובות</div>
-          </div>
-
-          <div class="subcard p-3 space-y-1.5">
-            <label class="block text-xs font-bold text-[var(--mu)]">סה״כ כולל מע״מ (₪) — לחוב</label>
-            <input id="vTotal" type="number" step="0.01" placeholder="0.00" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2 text-sm font-extrabold">
-            <div id="linesSumCheck" class="text-[11px] font-semibold text-[var(--mu)]"></div>
-          </div>
-        </div>
-
-        <!-- בדיקת התאמת שורות למחיר הכולל -->
-        <div id="totalReconcileBox" class="hidden alert-box nw"></div>
-
-        <!-- טבלת שורות מוצרים לטיוטה -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-bold">שורות מוצרים (<span id="vItemsCount">0</span>)</span>
-            <button id="vAddRowBtn" type="button" class="rounded-lg border border-[var(--bd)] bg-[var(--card-2)] hover:border-blue-500 px-3 py-1.5 text-xs font-bold">
-              + הוסף שורת מוצר
-            </button>
-          </div>
-          <div class="overflow-x-auto rounded-xl border border-[var(--bd)]">
-            <table class="w-full text-right text-sm">
-              <thead class="bg-[var(--card-2)] text-xs text-[var(--mu)]">
-                <tr>
-                  <th class="p-2.5">תיאור מוצר</th>
-                  <th class="p-2.5 w-28">מק״ט</th>
-                  <th class="p-2.5 w-20">כמות</th>
-                  <th class="p-2.5 w-28">מחיר יחידה</th>
-                  <th class="p-2.5 w-28">סה״כ שורה</th>
-                  <th class="p-2.5 w-11"></th>
-                </tr>
-              </thead>
-              <tbody id="vItemsBody" class="divide-y divide-[var(--bd)]"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <details class="subcard p-3">
-          <summary class="cursor-pointer text-xs font-bold text-[var(--mu)]">הצג טקסט גולמי שנקרא מהתמונה</summary>
-          <pre id="vRawText" class="mt-2 max-h-36 overflow-auto whitespace-pre-wrap text-xs text-[var(--mu)]"></pre>
-        </details>
-
-        <div class="flex flex-wrap justify-end gap-2 pt-1">
-          <button id="vCancelBtn" type="button" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2.5 text-sm font-semibold">ביטול</button>
-          <button id="vSaveBtn" type="button" class="rounded-xl bg-blue-700 hover:bg-blue-800 px-5 py-2.5 text-sm font-extrabold text-white shadow-sm">
-            ✓ אשר ושמור למחירים ולחובות
-          </button>
+        <div>
+          <label for="doc-number">מספר מסמך / חשבונית זיכוי</label>
+          <input id="doc-number" type="text" value="297206" class="ltr" />
         </div>
       </div>
-    </section>
 
-    <!-- לשונית 2: כל המוצרים והמחירים במקום אחד לפי א'-ב' + חיפוש + הכי זול + היסטוריה -->
-    <section id="tab-products" class="hidden space-y-4">
-      <div class="card p-4 sm:p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base sm:text-lg font-extrabold">כל המוצרים והמחירים (מסודר לפי א׳־ב׳)</h2>
-            <p class="text-xs text-[var(--mu)]">כל המוצרים מרוכזים יחד. מוצר שמופיע אצל יותר מספק אחד מסמן אוטומטית את הספק והמחיר הכי זול. לחיצה על שורה פותחת היסטוריית מחירים.</p>
-          </div>
-          <div id="productsSummaryText" class="text-xs sm:text-sm font-bold text-[var(--mu)]"></div>
-        </div>
+      <label for="raw-text">טקסט גולמי מהמסמך</label>
+      <textarea id="raw-text" class="rtl-iso" placeholder="הדבק כאן שורות מתוך החשבונית או הזיכוי..."></textarea>
 
-        <div class="flex flex-col sm:flex-row gap-2.5">
-          <input id="productSearchInput" type="search" placeholder="חיפוש חופשי לפי תיאור מוצר, מק״ט או שם ספק / חברה…" class="flex-1 rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3.5 py-2.5 text-sm">
-          <label class="flex items-center gap-2 rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer select-none shrink-0">
-            <input id="onlyMultiSupplierChk" type="checkbox" class="h-4 w-4 rounded accent-blue-700">
-            <span>רק מוצרים מכמה ספקים</span>
-          </label>
-        </div>
+      <div class="toolbar" style="margin-top: 12px;">
+        <button class="primary" onclick="parseInvoiceText()">עבד שורות והעבר לטבלה</button>
+        <button onclick="loadSampleCreditMemo()">טען דוגמת זיכוי סמיט טולס</button>
+        <button onclick="clearRawText()">נקה טקסט</button>
+      </div>
 
-        <div class="overflow-x-auto rounded-xl border border-[var(--bd)]">
-          <table class="w-full text-right text-sm">
-            <thead class="bg-[var(--card-2)] text-xs text-[var(--mu)]">
+      <div style="margin-top: 20px;">
+        <h3>שורות שזוהו במסמך הנוכחי</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
               <tr>
-                <th class="p-3">תיאור מוצר</th>
-                <th class="p-3">מק״ט</th>
-                <th class="p-3">ספק / חברה</th>
-                <th class="p-3">מחיר ליחידה</th>
-                <th class="p-3">הכי זול</th>
+                <th>תיאור מוצר</th>
+                <th>קוד פריט / מק״ט</th>
+                <th>ברקוד</th>
+                <th>כמות</th>
+                <th>מחיר יח׳ (₪)</th>
+                <th>סה״כ (₪)</th>
+                <th>פעולה</th>
               </tr>
             </thead>
-            <tbody id="productsTbody" class="divide-y divide-[var(--bd)]"></tbody>
+            <tbody id="parsed-rows-body"></tbody>
           </table>
         </div>
       </div>
-
-      <!-- איחוד שמות כפולים (נשלט על ידך בלבד) -->
-      <div class="card p-4 sm:p-5 space-y-3">
-        <h3 class="text-base font-extrabold">איחוד שמות כפולים (לבחירתך)</h3>
-        <p class="text-xs sm:text-sm text-[var(--mu)]">אם אותו מוצר או ספק נרשם בשני ניסוחים שונים, בחר את המקור ואת היעד ולחץ על איחוד. איחוד מתבצע רק כאשר אתה מפעיל אותו.</p>
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="mergeKind" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-sm font-semibold">
-            <option value="p">מוצרים</option>
-            <option value="s">ספקים</option>
-          </select>
-          <span class="text-sm font-semibold">אחד את</span>
-          <select id="mergeSource" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-sm min-w-[150px]"></select>
-          <span class="text-sm font-semibold">אל</span>
-          <select id="mergeTarget" class="rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-3 py-2 text-sm min-w-[150px]"></select>
-          <button id="mergeRunBtn" type="button" class="rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2 text-sm font-bold text-white">
-            בצע איחוד עכשיו
-          </button>
-        </div>
-      </div>
     </section>
 
-    <!-- לשונית 3: חובות לספקים — מסודר לפי חודש, א'-ב' ותאריכים מהראשון לאחרון + מחיקה מיידית ב"שולם" -->
-    <section id="tab-debts" class="hidden space-y-4">
-      <div class="card p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div class="text-xs font-bold text-[var(--mu)]">סיכום סך הכול חובות פתוחים (כולל מע״מ)</div>
-            <div id="grandTotalDebt" class="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-0.5">0 ₪</div>
-          </div>
-          <button id="addDebtManualBtn" type="button" class="rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm">
-            + הוסף חוב ידני
-          </button>
+    <!-- לשונית 2: כל המוצרים והמחירים -->
+    <section id="tab-catalog" class="card hidden">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0;">כל המוצרים והמחירים</h2>
+          <div class="help">רשימה מרווחת וברורה עם תיאור מוצר מלא בעברית ונתונים מספריים מבודדים</div>
         </div>
-
-        <div class="border-t border-[var(--bd)] pt-2">
-          <div class="text-xs font-bold text-[var(--mu)] mb-1.5">חוב כולל לכל ספק / סוכן (כולל מע״מ):</div>
-          <div id="supplierDebtTotals" class="divide-y divide-[var(--bd)]"></div>
+        <div style="min-width: 240px;">
+          <input id="search-catalog" type="text" placeholder="חיפוש לפי תיאור, מק״ט או ספק..." oninput="renderCatalog()" />
         </div>
       </div>
 
-      <div id="debtsByMonthContainer" class="space-y-4"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ספק</th>
+              <th>תיאור מוצר</th>
+              <th>מק״ט / קוד</th>
+              <th>כמות אחרונה</th>
+              <th>מחיר יחידה (₪)</th>
+              <th>סה״כ שורה (₪)</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-body"></tbody>
+        </table>
+      </div>
     </section>
 
-    <!-- לשונית 4: גיבוי והגדרות -->
-    <section id="tab-settings" class="hidden space-y-4">
-      <div class="card p-4 sm:p-5 space-y-4">
-        <h2 class="text-base sm:text-lg font-extrabold">גיבוי, שחזור והגדרות מנוע OCR</h2>
-        <p class="text-xs sm:text-sm text-[var(--mu)]">כל הנתונים נשמרים מקומית במכשיר שלך ב-<code>localStorage</code>. אפשר לייצא בכל רגע לאקסל או לגיבוי JSON.</p>
-
-        <div class="flex flex-wrap gap-2.5">
-          <button id="backupJsonBtn" type="button" class="rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2.5 text-sm font-bold text-white">
-            💾 הורד גיבוי JSON
-          </button>
-          <label class="cursor-pointer rounded-xl border border-[var(--bd)] bg-[var(--card-2)] hover:border-blue-500 px-4 py-2.5 text-sm font-bold">
-            📂 שחזר גיבוי JSON
-            <input id="restoreJsonInput" type="file" accept="application/json,.json" class="hidden">
-          </label>
-          <button id="wipeAllBtn" type="button" class="rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 px-4 py-2.5 text-sm font-bold text-rose-600 dark:text-rose-400">
-            🗑️ מחק את כל הנתונים
-          </button>
-        </div>
-
-        <div class="subcard p-4 space-y-3">
-          <div class="text-sm font-bold">מנוע זיהוי טקסט (אופציונלי: מפתח Gemini API)</div>
-          <p class="text-xs text-[var(--mu)]">ברירת המחדל משתמשת במנוע OCR מקומי חינמי בעברית ובאנגלית (<code>Tesseract.js</code>). אם תזין מפתח Gemini API (<code>AIza...</code>), האפליקציה תשתמש בו לקריאה מדויקת של תמונות ותחזור אוטומטית למנוע המקומי אם אין מפתח או שיש שגיאת רשת.</p>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input id="geminiKeyInput" type="password" placeholder="מפתח Gemini API (אופציונלי — AIza...)" class="flex-1 rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2 text-sm">
-            <button id="saveKeyBtn" type="button" class="rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2 text-sm font-bold text-white">שמור מפתח</button>
-          </div>
-        </div>
+    <!-- לשונית 3: חובות וזיכויים ספקים -->
+    <section id="tab-debts" class="card hidden">
+      <h2>סיכום חובות וזיכויים לפי מסמך</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>מסמך</th>
+              <th>ספק</th>
+              <th>מספר פריטים</th>
+              <th>סה״כ לפני מע״מ (₪)</th>
+              <th>מע״מ 18% (₪)</th>
+              <th>סה״כ כולל מע״מ (₪)</th>
+            </tr>
+          </thead>
+          <tbody id="debts-body"></tbody>
+        </table>
       </div>
     </section>
   </main>
 
-<script>
-(function () {
-  "use strict";
+  <script>
+    const STORAGE_KEY = "vaizgan_price_tracker_v1";
 
-  var STORAGE_KEY = "price-tracker-clean-v1";
-  var GEMINI_KEY_STORAGE = "price-tracker-clean-gemini-key";
-  var THEME_STORAGE = "price-tracker-clean-theme";
+    const DEFAULT_ITEMS = [
+      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 8 מ"מ', code: "120131-011", barcode: "7291057089008", qty: 5, unitPrice: 22.00, total: 110.00 },
+      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 8 מ"מ (זיכוי)', code: "120131-011", barcode: "7291057089008", qty: -5, unitPrice: 20.00, total: -100.00 },
+      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 6 מ"מ', code: "120131-009", barcode: "7291057088988", qty: 5, unitPrice: 16.00, total: 80.00 },
+      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 6 מ"מ (זיכוי)', code: "120131-009", barcode: "7291057088988", qty: -5, unitPrice: 14.00, total: -70.00 },
+      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 7 מ"מ', code: "120131-010", barcode: "7291057088995", qty: 5, unitPrice: 19.00, total: 94.97 },
+      { supplier: "סמיט טולס סחר בע״מ", doc: "297206", desc: 'מקדח לכוסית ראש צלב 7 מ"מ (זיכוי)', code: "120131-010", barcode: "7291057088995", qty: -5, unitPrice: 17.00, total: -84.97 }
+    ];
 
-  var state = {
-    suppliers: {},
-    supplierAliases: {}, // rawNorm -> preferredSupplierId
-    productAliases: {},  // rawProdNorm -> targetProdNorm
-    productMeta: {}      // prodNorm -> { name, sku }
-  };
+    let state = loadState();
 
-  var pendingFiles = [];
-  var activeDraft = null;
-  var ocrWorker = null;
-  var ocrWorkerPromise = null;
-
-  var $ = function (id) { return document.getElementById(id); };
-
-  function el(tag, cls, text) {
-    var node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== undefined && text !== null) node.textContent = text;
-    return node;
-  }
-
-  function toast(msg) {
-    var wrap = $("toastWrap");
-    if (!wrap) return;
-    var item = el("div", "toast-item", msg);
-    wrap.appendChild(item);
-    setTimeout(function () {
-      item.style.opacity = "0";
-      item.style.transition = "opacity 240ms ease";
-      setTimeout(function () { item.remove(); }, 250);
-    }, 3200);
-  }
-
-  function norm(s) {
-    return String(s || "")
-      .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, " ")
-      .replace(/[\s"'״׳`\-–—/\\]+/g, " ")
-      .trim()
-      .toLowerCase();
-  }
-
-  function parseNum(v) {
-    if (v === null || v === undefined || v === "") return null;
-    var s = String(v).replace(/[^\d.,-]/g, "").trim();
-    if (!s) return null;
-    if (s.indexOf(",") > -1 && s.indexOf(".") > -1) {
-      s = s.replace(/,/g, "");
-    } else if (s.indexOf(",") > -1) {
-      var parts = s.split(",");
-      if (parts[parts.length - 1].length <= 2) {
-        s = s.replace(/,/g, ".");
-      } else {
-        s = s.replace(/,/g, "");
-      }
-    }
-    var n = Number(s);
-    return isFinite(n) ? n : null;
-  }
-
-  function fmt(n) {
-    var val = Number(n || 0);
-    return val.toLocaleString("he-IL", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " ₪";
-  }
-
-  function isoToday() {
-    return new Date().toISOString().slice(0, 10);
-  }
-
-  function dspDate(isoStr) {
-    if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return isoStr || "";
-    var p = isoStr.split("-");
-    return p[2] + "." + p[1] + "." + p[0];
-  }
-
-  function parseDateToIso(str) {
-    var s = String(str || "").trim();
-    if (!s) return null;
-    var m1 = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
-    if (m1) {
-      var y1 = +m1[1], m1v = +m1[2], d1 = +m1[3];
-      if (m1v >= 1 && m1v <= 12 && d1 >= 1 && d1 <= 31) {
-        return y1 + "-" + ("0" + m1v).slice(-2) + "-" + ("0" + d1).slice(-2);
-      }
-    }
-    var m2 = s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})$/);
-    if (m2) {
-      var d2 = +m2[1], m2v = +m2[2], y2 = +m2[3];
-      if (y2 < 100) y2 += 2000;
-      if (m2v >= 1 && m2v <= 12 && d2 >= 1 && d2 <= 31) {
-        return y2 + "-" + ("0" + m2v).slice(-2) + "-" + ("0" + d2).slice(-2);
-      }
-    }
-    return null;
-  }
-
-  function uid(prefix) {
-    return (prefix || "id") + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
-  }
-
-  function confirmDialog(message, title) {
-    return new Promise(function (resolve) {
-      var root = $("modalRoot");
-      var backdrop = el("div", "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]");
-      var box = el("div", "w-full max-w-md rounded-2xl border border-[var(--bd)] bg-[var(--card)] p-5 shadow-2xl space-y-4");
-      box.appendChild(el("h3", "text-base sm:text-lg font-extrabold", title || "אישור פעולה"));
-      box.appendChild(el("p", "whitespace-pre-line text-sm text-[var(--mu)]", message));
-
-      var row = el("div", "flex justify-end gap-2 pt-1");
-      var okBtn = el("button", "rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2 text-sm font-bold text-white", "אישור");
-      var cancelBtn = el("button", "rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-sm font-semibold", "ביטול");
-      okBtn.type = "button";
-      cancelBtn.type = "button";
-
-      okBtn.addEventListener("click", function () { backdrop.remove(); resolve(true); });
-      cancelBtn.addEventListener("click", function () { backdrop.remove(); resolve(false); });
-
-      row.appendChild(okBtn);
-      row.appendChild(cancelBtn);
-      box.appendChild(row);
-      backdrop.appendChild(box);
-      root.appendChild(backdrop);
-    });
-  }
-
-  function loadState() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        var p = JSON.parse(raw);
-        if (p && typeof p === "object") {
-          state.suppliers = p.suppliers || {};
-          state.supplierAliases = p.supplierAliases || {};
-          state.productAliases = p.productAliases || {};
-          state.productMeta = p.productMeta || {};
-        }
-      }
-    } catch (e) {}
-
-    try {
-      var k = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
-      if ($("geminiKeyInput")) $("geminiKeyInput").value = k;
-    } catch (e) {}
-  }
-
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      toast("שגיאה בשמירת הנתונים בזיכרון המקומי");
-    }
-  }
-
-  function initTheme() {
-    var saved = null;
-    try { saved = localStorage.getItem(THEME_STORAGE); } catch (e) {}
-    var dark = saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    document.documentElement.classList.toggle("dark", dark);
-  }
-
-  function toggleTheme() {
-    var next = !document.documentElement.classList.contains("dark");
-    document.documentElement.classList.toggle("dark", next);
-    try { localStorage.setItem(THEME_STORAGE, next ? "dark" : "light"); } catch (e) {}
-  }
-
-  function addAlert(type, msg) {
-    $("alertsBox").appendChild(el("div", "alert-box " + type, msg));
-  }
-
-  function setProgress(show, pct, text) {
-    $("progressWrap").classList.toggle("hidden", !show);
-    if (text !== undefined) {
-      $("statusText").textContent = text;
-      $("statusLine").textContent = text;
-    }
-    if (pct !== undefined) {
-      var p = Math.max(0, Math.min(100, Math.round(pct)));
-      $("progressBar").style.width = p + "%";
-      $("statusPct").textContent = p + "%";
-    }
-  }
-
-  /* הכנת תמונה ל-OCR */
-  function prepareImageBlob(fileOrBlob) {
-    return new Promise(function (resolve) {
-      var url = URL.createObjectURL(fileOrBlob);
-      var img = new Image();
-      img.onload = function () {
-        try {
-          var maxSide = 2200;
-          var w = img.naturalWidth || img.width;
-          var h = img.naturalHeight || img.height;
-          if (w > maxSide || h > maxSide) {
-            var scale = Math.min(maxSide / w, maxSide / h);
-            w = Math.round(w * scale);
-            h = Math.round(h * scale);
-          }
-          var canvas = document.createElement("canvas");
-          canvas.width = w;
-          canvas.height = h;
-          var ctx = canvas.getContext("2d");
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(0, 0, w, h);
-          ctx.drawImage(img, 0, 0, w, h);
-
-          var imgData = ctx.getImageData(0, 0, w, h);
-          var d = imgData.data;
-          var contrast = 1.35;
-          var intercept = 128 * (1 - contrast);
-          for (var i = 0; i < d.length; i += 4) {
-            var g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            var v = Math.max(0, Math.min(255, g * contrast + intercept));
-            d[i] = d[i + 1] = d[i + 2] = v;
-          }
-          ctx.putImageData(imgData, 0, 0);
-
-          canvas.toBlob(function (blob) {
-            URL.revokeObjectURL(url);
-            resolve(blob || fileOrBlob);
-          }, "image/jpeg", 0.92);
-        } catch (err) {
-          URL.revokeObjectURL(url);
-          resolve(fileOrBlob);
-        }
-      };
-      img.onerror = function () {
-        URL.revokeObjectURL(url);
-        resolve(fileOrBlob);
-      };
-      img.src = url;
-    });
-  }
-
-  function blobToBase64(blob) {
-    return new Promise(function (resolve, reject) {
-      var r = new FileReader();
-      r.onload = function () {
-        var res = String(r.result || "");
-        var idx = res.indexOf(",");
-        resolve(idx >= 0 ? res.slice(idx + 1) : res);
-      };
-      r.onerror = reject;
-      r.readAsDataURL(blob);
-    });
-  }
-
-  async function recognizeWithGemini(blob, apiKey) {
-    var b64 = await blobToBase64(blob);
-    var url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
-    var prompt = [
-      "חלץ את כל הטקסט מהחשבונית או דף המחירים בעברית ובאנגלית.",
-      "הקפד לכלול: שם הספק/חברה, מספר חשבונית/מסמך, תאריך, כל שורת מוצר (תיאור מוצר, מק\"ט אם מופיע, כמות, מחיר יחידה, סה\"כ שורה) וסה\"כ לתשלום כולל מע\"מ."
-    ].join("\n");
-
-    var resp = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: prompt },
-            { inlineData: { mimeType: blob.type || "image/jpeg", data: b64 } }
-          ]
-        }],
-        generationConfig: { temperature: 0 }
-      })
-    });
-    if (!resp.ok) throw new Error("Gemini status " + resp.status);
-    var data = await resp.json();
-    var parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
-    var txt = parts.map(function (p) { return p.text || ""; }).join("\n").trim();
-    if (!txt) throw new Error("Empty Gemini text");
-    return txt;
-  }
-
-  async function getTesseractWorker() {
-    if (ocrWorker) return ocrWorker;
-    if (ocrWorkerPromise) return ocrWorkerPromise;
-    if (!window.Tesseract || typeof window.Tesseract.createWorker !== "function") {
-      throw new Error("מנוע Tesseract OCR לא נטען. בדוק חיבור לאינטרנט.");
-    }
-    ocrWorkerPromise = (async function () {
-      setProgress(true, 12, "טוען מנוע OCR מקומי (עברית + אנגלית)…");
-      var w = await window.Tesseract.createWorker("heb+eng", 1, {
-        logger: function (m) {
-          if (m && m.status === "recognizing text" && typeof m.progress === "number") {
-            setProgress(true, 20 + m.progress * 70, "קורא טקסט מהדף…");
-          }
-        }
-      });
-      ocrWorker = w;
-      ocrWorkerPromise = null;
-      return w;
-    })();
-    return ocrWorkerPromise;
-  }
-
-  async function extractTextFromImage(fileOrBlob) {
-    var prep = await prepareImageBlob(fileOrBlob);
-    var gemKey = "";
-    try { gemKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim(); } catch (e) {}
-
-    if (gemKey) {
+    function loadState() {
       try {
-        setProgress(true, 35, "מזהה טקסט באמצעות Gemini…");
-        return await recognizeWithGemini(prep, gemKey);
-      } catch (e) {
-        toast("Gemini לא זמין — עובר אוטומטית ל-OCR מקומי");
-      }
-    }
-
-    var worker = await getTesseractWorker();
-    var res = await worker.recognize(prep);
-    return (res && res.data && res.data.text) ? res.data.text : "";
-  }
-
-  /* ניתוח אוטומטי של ספק, תאריך, מספר חשבונית, מק"ט, מוצר, מחיר ליחידה וסה"כ כולל מע"מ */
-  function parseDocumentText(rawText) {
-    var text = String(rawText || "")
-      .replace(/\r/g, "")
-      .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, " ")
-      .replace(/בע['׳"]?ימ/g, 'בע"מ');
-
-    var lines = text.split("\n").map(function (l) {
-      return l.replace(/[|•·~*=]+/g, " ").replace(/\s+/g, " ").trim();
-    }).filter(Boolean);
-
-    // 1. תאריך
-    var detectedIso = null;
-    for (var i = 0; i < lines.length; i++) {
-      var dm = lines[i].match(/\b(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}|\d{4}[-/.]\d{1,2}[-/.]\d{1,2})\b/);
-      if (dm) {
-        var iso = parseDateToIso(dm[1]);
-        if (iso) {
-          detectedIso = iso;
-          break;
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+            return parsed;
+          }
         }
-      }
+      } catch (_) {}
+      return { items: [...DEFAULT_ITEMS] };
     }
 
-    // 2. מספר חשבונית
-    var invoice = "";
-    for (var j = 0; j < lines.length; j++) {
-      var im = lines[j].match(/(?:חשבונית(?:\s*מס(?:פר)?|\s*עסקה|\s*קבלה)?|מס['׳]?\s*מסמך|מספר\s*חשבונית|invoice(?:\s*no|#)?)[:\s\-]*([A-Za-z0-9\-/]{2,20})/i);
-      if (im && !/^(מס|מקור)$/i.test(im[1])) {
-        invoice = im[1];
-        break;
-      }
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
     }
 
-    // 3. ספק מזוהה מהתמונה
-    var rawSupplier = "";
-    for (var k = 0; k < Math.min(lines.length, 8); k++) {
-      var cand = lines[k];
-      if (/^(חשבונית|קבלה|הצעת\s*מחיר|תאריך|עמוד|דף|טל|פקס|ח\.?פ|ע\.?מ|סה"?כ|סניף|למשלוח|לחיוב|לידי|מקור)/i.test(cand)) continue;
-      var lettersOnly = cand.replace(/[0-9.,/:\-₪$%()]+/g, "").trim();
-      if (lettersOnly.length >= 2) {
-        rawSupplier = cand;
-        break;
-      }
-    }
-
-    // 4. סה"כ כולל מע"מ
-    var totalInclVat = null;
-    for (var t = lines.length - 1; t >= 0; t--) {
-      var tm = lines[t].match(/(?:סה"?כ\s*(?:לתשלום|כולל\s*מע"?מ|סופי)?|סכום\s*לתשלום|כולל\s*מע"?מ|לתשלום|total\s*due|grand\s*total)[^0-9\-]*([-−]?\d[\d,\s]*(?:\.\d{1,2})?)/i);
-      if (tm) {
-        var tv = parseNum(tm[1]);
-        if (tv !== null && tv > 0 && tv < 1000000) {
-          totalInclVat = Number(tv.toFixed(2));
-          break;
-        }
-      }
-    }
-
-    // 5. שורות מוצרים (תיאור מוצר, מק"ט, כמות, מחיר ליחידה, סה"כ שורה)
-    var items = [];
-    lines.forEach(function (line) {
-      if (/(?:סה"?כ|סך\s*הכול|מע"?מ|הנחה|תאריך|חשבונית|קבלה|עמוד\s*\d|ח\.?פ|ע\.?מ|עוסק\s*מורשה|טלפון|כתובת|סניף|למשלוח|לחיוב|לידי|מקור)/i.test(line)) return;
-      if (/^\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}$/.test(line)) return;
-
-      var skuMatch = line.match(/\b([A-Za-z0-9]{2,8}-\d{2,6}|729\d{10}|\d{5,8})\b/);
-      var sku = skuMatch ? skuMatch[1] : "";
-      var work = sku ? line.replace(sku, " ") : line;
-
-      var numMatches = work.match(/[-−]?\d+(?:[.,]\d{1,2})?/g) || [];
-      var nums = numMatches.map(parseNum).filter(function (n) { return n !== null && Math.abs(n) < 100000; });
-      if (!nums.length) return;
-
-      var hasPriceFormat = /\b\d{1,6}[.,]\d{1,2}\b/.test(work) || sku.length > 0;
-      if (!hasPriceFormat) return;
-
-      var qty = 1;
-      var unitPrice = 0;
-      var lineTotal = 0;
-
-      if (nums.length >= 3) {
-        qty = nums[0] > 0 && nums[0] <= 1000 ? nums[0] : 1;
-        unitPrice = nums[1];
-        lineTotal = nums[nums.length - 1];
-      } else if (nums.length === 2) {
-        if (Number.isInteger(nums[0]) && nums[0] > 0 && nums[0] <= 500 && nums[1] >= nums[0]) {
-          qty = nums[0];
-          unitPrice = nums[1];
-          lineTotal = Number((qty * unitPrice).toFixed(2));
-        } else {
-          unitPrice = nums[0];
-          lineTotal = nums[1];
-        }
-      } else {
-        unitPrice = nums[0];
-        lineTotal = Number((qty * unitPrice).toFixed(2));
-      }
-
-      if (Math.abs(unitPrice) <= 0) return;
-
-      var desc = work
-        .replace(/₪|ש"ח/g, " ")
-        .replace(/[-−]?\d+(?:[.,]\d{1,2})?%?/g, " ")
-        .replace(/[|•·\-–—=\[\]()]+/g, " ")
+    function cleanHebrewText(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/[‎‏‪-‮⁦-⁩]/g, "")
         .replace(/\s+/g, " ")
         .trim();
-
-      if (!desc && sku) desc = "פריט " + sku;
-      if (desc.length >= 2) {
-        items.push({
-          name: desc,
-          sku: sku,
-          qty: Number(qty) || 1,
-          unitPrice: Number(unitPrice.toFixed(2)),
-          lineTotal: Number(lineTotal.toFixed(2))
-        });
-      }
-    });
-
-    return {
-      rawSupplier: rawSupplier,
-      supplierName: rawSupplier,
-      supplierDetected: Boolean(rawSupplier),
-      invoice: invoice,
-      dateIso: detectedIso || isoToday(),
-      dateDetected: Boolean(detectedIso),
-      totalInclVat: totalInclVat,
-      items: items,
-      rawText: text
-    };
-  }
-
-  /* פתרון שם ספק: אם הוגדר כינוי קבוע לספק המקורי מהפעם הראשונה, מחזיר אותו אוטומטית */
-  function resolveSupplierDisplay(rawName) {
-    var n = norm(rawName);
-    if (!n) return { name: "", remembered: false };
-    var mappedId = state.supplierAliases[n];
-    if (mappedId && state.suppliers[mappedId]) {
-      return { name: state.suppliers[mappedId].name, remembered: true };
-    }
-    var existingId = Object.keys(state.suppliers).find(function (sid) {
-      return norm(state.suppliers[sid].name) === n;
-    });
-    if (existingId) {
-      return { name: state.suppliers[existingId].name, remembered: true };
-    }
-    return { name: rawName, remembered: false };
-  }
-
-  function ensureSupplierByName(displayName) {
-    var clean = String(displayName || "").trim() || "ספק ללא שם";
-    var n = norm(clean);
-    var foundId = Object.keys(state.suppliers).find(function (sid) {
-      return norm(state.suppliers[sid].name) === n;
-    });
-    if (foundId) return foundId;
-    var id = uid("sup");
-    state.suppliers[id] = {
-      name: clean,
-      items: {}, // prodNorm -> { name, sku, unitPrice, prevPrice, dateIso, hist: [[price, dateIso]] }
-      debts: []  // { id, invoice, dateIso, totalInclVat }
-    };
-    return id;
-  }
-
-  function canonicalProductKey(rawName) {
-    var base = norm(rawName);
-    var visited = {};
-    while (state.productAliases[base] && !visited[base]) {
-      visited[base] = true;
-      base = state.productAliases[base];
-    }
-    return base;
-  }
-
-  /* בדיקת התאמת סכום השורות למחיר הכולל */
-  function updateTotalCheck(draft) {
-    var items = (draft && draft.items) || [];
-    var sumLines = items.reduce(function (acc, it) {
-      var q = Number(it.qty || 1);
-      var up = Number(it.unitPrice || 0);
-      var lt = it.lineTotal !== undefined && it.lineTotal !== null && it.lineTotal !== ""
-        ? Number(it.lineTotal)
-        : Number((q * up).toFixed(2));
-      return acc + (isFinite(lt) ? lt : 0);
-    }, 0);
-    sumLines = Number(sumLines.toFixed(2));
-
-    var enteredTotal = parseNum($("vTotal").value);
-    $("linesSumCheck").textContent = "סכום שורות: " + fmt(sumLines);
-
-    var box = $("totalReconcileBox");
-    if (enteredTotal !== null && Math.abs(enteredTotal) > 0 && sumLines > 0) {
-      var diff = Math.abs(enteredTotal - sumLines);
-      box.classList.remove("hidden", "up", "dn", "nw");
-      if (diff <= 0.05) {
-        box.classList.add("dn");
-        box.textContent = "✓ בדיקת התאמה: סכום שורות המוצרים (" + fmt(sumLines) + ") תואם את המחיר הכולל (" + fmt(enteredTotal) + ").";
-      } else {
-        box.classList.add("nw");
-        box.textContent = "⚠️ שים לב לבדיקת התאמה: סכום שורות המוצרים הוא " + fmt(sumLines) + " ואילו המחיר הכולל שהוזן הוא " + fmt(enteredTotal) + " (הפרש: " + fmt(diff) + "). ייתכן מע״מ, הנחה או שורה שנקראה חלקית — בדוק ואשר.";
-      }
-    } else {
-      box.classList.add("hidden");
-    }
-  }
-
-  /* פתיחת טופס האימות לאחר סריקה או הזנה ידנית */
-  function openVerificationDraft(parsed) {
-    var resolved = resolveSupplierDisplay(parsed.rawSupplier || "");
-    activeDraft = {
-      rawSupplier: parsed.rawSupplier || "",
-      supplierName: resolved.name || "",
-      rememberedSupplier: resolved.remembered,
-      supplierDetected: parsed.supplierDetected,
-      supplierConfirmed: Boolean(resolved.name),
-      invoice: parsed.invoice || "",
-      dateIso: parsed.dateIso || isoToday(),
-      totalInclVat: parsed.totalInclVat,
-      items: Array.isArray(parsed.items) ? parsed.items.map(function (x) { return Object.assign({}, x); }) : [],
-      rawText: parsed.rawText || ""
-    };
-
-    $("verifyCard").classList.remove("hidden");
-    $("vSupplier").value = activeDraft.supplierName;
-    $("vDate").value = activeDraft.dateIso;
-    $("vInvoice").value = activeDraft.invoice;
-    $("vTotal").value = activeDraft.totalInclVat != null ? activeDraft.totalInclVat : "";
-    $("vRawText").textContent = activeDraft.rawText;
-
-    var badge = $("knownSupBadge");
-    if (activeDraft.rememberedSupplier && activeDraft.supplierName) {
-      badge.classList.remove("hidden");
-      badge.textContent = "★ זוהה אוטומטית מהפעם הקודמת: " + activeDraft.supplierName;
-    } else {
-      badge.classList.add("hidden");
     }
 
-    var qText = $("supplierQuestionText");
-    var editRow = $("supEditRow");
-    if (!activeDraft.supplierName) {
-      qText.textContent = "הספק לא מזוהה בתמונה. האם תרצה לרשום את שם הספק?";
-      editRow.classList.remove("hidden");
-    } else if (activeDraft.rememberedSupplier) {
-      qText.textContent = "הספק זוהה אוטומטית כ: \"" + activeDraft.supplierName + "\". האם זה תואם או שתרצה לשנות?";
-      editRow.classList.add("hidden");
-    } else {
-      qText.textContent = "הספק שזוהה מהדף: \"" + activeDraft.supplierName + "\". האם זה תואם, או שתרצה לשנות לשם שנוח לך (ויישמר לפעמים הבאות)?";
-      editRow.classList.add("hidden");
+    function parseNumber(val) {
+      if (typeof val === "number") return val;
+      if (!val) return 0;
+      const cleaned = String(val)
+        .replace(/[^\d.-]/g, "");
+      const num = parseFloat(cleaned);
+      return Number.isNaN(num) ? 0 : num;
     }
 
-    renderDraftRows();
-    updateTotalCheck(activeDraft);
-    $("verifyCard").scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+    function formatMoney(num) {
+      const n = Number(num) || 0;
+      const sign = n < 0 ? "-" : "";
+      return sign + Math.abs(n).toFixed(2);
+    }
 
-  function renderDraftRows() {
-    if (!activeDraft) return;
-    var tbody = $("vItemsBody");
-    tbody.textContent = "";
-    var list = activeDraft.items || [];
-    $("vItemsCount").textContent = String(list.length);
-
-    list.forEach(function (it, idx) {
-      var tr = el("tr");
-
-      var tdDesc = el("td", "p-1.5");
-      var inpDesc = el("input", "w-full rounded-lg border border-[var(--bd)] bg-[var(--card-2)] px-2 py-1 text-sm");
-      inpDesc.value = it.name || "";
-      inpDesc.placeholder = "תיאור מוצר";
-      inpDesc.addEventListener("input", function () { it.name = inpDesc.value; });
-      tdDesc.appendChild(inpDesc);
-
-      var tdSku = el("td", "p-1.5");
-      var inpSku = el("input", "w-full rounded-lg border border-[var(--bd)] bg-[var(--card-2)] px-2 py-1 text-sm");
-      inpSku.value = it.sku || "";
-      inpSku.placeholder = "מק״ט";
-      inpSku.addEventListener("input", function () { it.sku = inpSku.value; });
-      tdSku.appendChild(inpSku);
-
-      var tdQty = el("td", "p-1.5");
-      var inpQty = el("input", "w-full rounded-lg border border-[var(--bd)] bg-[var(--card-2)] px-2 py-1 text-sm");
-      inpQty.type = "number";
-      inpQty.step = "0.01";
-      inpQty.value = it.qty != null ? it.qty : 1;
-      tdQty.appendChild(inpQty);
-
-      var tdPrice = el("td", "p-1.5");
-      var inpPrice = el("input", "w-full rounded-lg border border-[var(--bd)] bg-[var(--card-2)] px-2 py-1 text-sm font-semibold");
-      inpPrice.type = "number";
-      inpPrice.step = "0.01";
-      inpPrice.value = it.unitPrice != null ? it.unitPrice : 0;
-      tdPrice.appendChild(inpPrice);
-
-      var calcLine = function () {
-        var q = Number(inpQty.value || 0);
-        var p = Number(inpPrice.value || 0);
-        it.qty = q;
-        it.unitPrice = p;
-        it.lineTotal = Number((q * p).toFixed(2));
-        tdLine.textContent = fmt(it.lineTotal);
-        updateTotalCheck(activeDraft);
-      };
-
-      var tdLine = el("td", "p-1.5 font-semibold text-xs sm:text-sm");
-      var initialLine = it.lineTotal !== undefined && it.lineTotal !== null
-        ? Number(it.lineTotal)
-        : Number(((it.qty || 1) * (it.unitPrice || 0)).toFixed(2));
-      tdLine.textContent = fmt(initialLine);
-
-      inpQty.addEventListener("input", calcLine);
-      inpPrice.addEventListener("input", calcLine);
-
-      var tdDel = el("td", "p-1.5 text-center");
-      var delBtn = el("button", "rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-500/10", "✕");
-      delBtn.type = "button";
-      delBtn.addEventListener("click", function () {
-        activeDraft.items.splice(idx, 1);
-        renderDraftRows();
-        updateTotalCheck(activeDraft);
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tabName);
       });
-      tdDel.appendChild(delBtn);
-
-      tr.appendChild(tdDesc);
-      tr.appendChild(tdSku);
-      tr.appendChild(tdQty);
-      tr.appendChild(tdPrice);
-      tr.appendChild(tdLine);
-      tr.appendChild(tdDel);
-      tbody.appendChild(tr);
-    });
-  }
-
-  /* שמירת טיוטה מאושרת ועדכון מוצרים, מחירים, התראות וחובות */
-  function saveVerifiedDraft() {
-    if (!activeDraft) return;
-
-    var chosenSupplier = $("vSupplier").value.trim();
-    if (!chosenSupplier) {
-      toast("יש להזין או לאשר שם ספק לפני השמירה");
-      $("supEditRow").classList.remove("hidden");
-      $("vSupplier").focus();
-      return;
+      ["scan", "catalog", "debts"].forEach(id => {
+        document.getElementById("tab-" + id).classList.toggle("hidden", id !== tabName);
+      });
+      if (tabName === "catalog") renderCatalog();
+      if (tabName === "debts") renderDebts();
     }
 
-    var dateIso = parseDateToIso($("vDate").value) || isoToday();
-    var invoice = $("vInvoice").value.trim();
-    var totalInclVat = parseNum($("vTotal").value);
-
-    // שמירת כינוי ספק אוטומטי לפעמים הבאות אם המשתמש שינה את שם הספק מהמקור
-    if ($("rememberSupAliasChk").checked && activeDraft.rawSupplier && norm(chosenSupplier) !== norm(activeDraft.rawSupplier)) {
-      var preSid = ensureSupplierByName(chosenSupplier);
-      state.supplierAliases[norm(activeDraft.rawSupplier)] = preSid;
+    function loadSampleCreditMemo() {
+      document.getElementById("supplier-name").value = "סמיט טולס סחר בע״מ";
+      document.getElementById("doc-number").value = "297206";
+      document.getElementById("raw-text").value = [
+        '120131-011 | 7291057089008 | מקדח לכוסית ראש צלב 8 מ"מ | 5 | 22.00 | 110.00',
+        '120131-011 | 7291057089008 | מקדח לכוסית ראש צלב 8 מ"מ | -5 | 20.00 | -100.00',
+        '120131-009 | 7291057088988 | מקדח לכוסית ראש צלב 6 מ"מ | 5 | 16.00 | 80.00',
+        '120131-009 | 7291057088988 | מקדח לכוסית ראש צלב 6 מ"מ | -5 | 14.00 | -70.00',
+        '120131-010 | 7291057088995 | מקדח לכוסית ראש צלב 7 מ"מ | 5 | 19.00 | 94.97',
+        '120131-010 | 7291057088995 | מקדח לכוסית ראש צלב 7 מ"מ | -5 | 17.00 | -84.97'
+      ].join("\n");
+      parseInvoiceText();
     }
 
-    var sid = ensureSupplierByName(chosenSupplier);
-    var sup = state.suppliers[sid];
-    if ($("rememberSupAliasChk").checked && activeDraft.rawSupplier) {
-      state.supplierAliases[norm(activeDraft.rawSupplier)] = sid;
+    function clearRawText() {
+      document.getElementById("raw-text").value = "";
     }
 
-    var hadProductsBefore = Object.keys(sup.items || {}).length > 0;
-    $("alertsBox").textContent = "";
-
-    var savedItemsCount = 0;
-    (activeDraft.items || []).forEach(function (it) {
-      var desc = String(it.name || "").trim();
-      var price = parseNum(it.unitPrice);
-      if (!desc || price === null || Math.abs(price) <= 0) return;
-
-      savedItemsCount++;
-      var sku = String(it.sku || "").trim();
-      var pKey = canonicalProductKey(desc);
-      var cleanPrice = Number(price.toFixed(2));
-
-      if (!state.productMeta[pKey]) {
-        state.productMeta[pKey] = { name: desc, sku: sku };
-      } else if (sku && !state.productMeta[pKey].sku) {
-        state.productMeta[pKey].sku = sku;
-      }
-
-      var existing = sup.items[pKey];
-      if (!existing) {
-        sup.items[pKey] = {
-          name: state.productMeta[pKey].name,
-          sku: sku || state.productMeta[pKey].sku || "",
-          unitPrice: cleanPrice,
-          prevPrice: null,
-          dateIso: dateIso,
-          hist: [[cleanPrice, dateIso]]
-        };
-        if (hadProductsBefore) {
-          addAlert("nw", "🆕 " + sup.name + ": מוצר חדש – " + desc + " (" + fmt(cleanPrice) + ")");
-        }
-      } else {
-        if (sku) existing.sku = sku;
-        if (Math.abs(existing.unitPrice - cleanPrice) > 0.001) {
-          var diffPct = existing.unitPrice !== 0
-            ? (((cleanPrice - existing.unitPrice) / Math.abs(existing.unitPrice)) * 100).toFixed(1)
-            : "0.0";
-          if (hadProductsBefore) {
-            if (cleanPrice > existing.unitPrice) {
-              addAlert("up", "🔺 התראת עליית מחיר! " + desc + " (" + sup.name + ") עלה מ־" + fmt(existing.unitPrice) + " ל־" + fmt(cleanPrice) + " (+" + diffPct + "%)");
-            } else {
-              addAlert("dn", "🔻 הודעת הוזלה! " + desc + " (" + sup.name + ") הוזל מ־" + fmt(existing.unitPrice) + " ל־" + fmt(cleanPrice) + " (" + diffPct + "%)");
-            }
-          }
-          existing.prevPrice = existing.unitPrice;
-          existing.unitPrice = cleanPrice;
-          existing.dateIso = dateIso;
-          existing.hist = (existing.hist || []).concat([[cleanPrice, dateIso]]).slice(-80);
-        } else {
-          existing.dateIso = dateIso;
-        }
-      }
-    });
-
-    // הוספת חוב כולל מע"מ בלבד
-    if (totalInclVat !== null && Math.abs(totalInclVat) > 0) {
-      sup.debts = sup.debts || [];
-      var cleanTotal = Number(totalInclVat.toFixed(2));
-      var alreadyExists = sup.debts.some(function (d) {
-        return invoice ? d.invoice === invoice : (Number(d.totalInclVat) === cleanTotal && d.dateIso === dateIso);
-      });
-      if (!alreadyExists) {
-        sup.debts.push({
-          id: uid("debt"),
-          invoice: invoice,
-          dateIso: dateIso,
-          totalInclVat: cleanTotal
-        });
-        addAlert("dn", "💳 נרשם חוב ל" + sup.name + ": " + fmt(cleanTotal) + " כולל מע״מ" + (invoice ? " · חשבונית " + invoice : "") + " · תאריך " + dspDate(dateIso));
-      } else {
-        addAlert("nw", "ℹ️ חוב זהה כבר קיים עבור " + sup.name + ".");
-      }
-    }
-
-    saveState();
-    renderAll();
-    activeDraft = null;
-    $("verifyCard").classList.add("hidden");
-    toast("נשמר בהצלחה (" + savedItemsCount + " שורות מוצרים)");
-  }
-
-  /* סריקת קבצי תמונה */
-  async function processFiles(files) {
-    if (!files || !files.length) return;
-    $("alertsBox").textContent = "";
-
-    var combinedRaw = "";
-    var combinedItems = [];
-    var firstParsed = null;
-
-    for (var i = 0; i < files.length; i++) {
-      try {
-        setProgress(true, (i / files.length) * 100, "מעבד דף " + (i + 1) + " מתוך " + files.length + "…");
-        var txt = await extractTextFromImage(files[i]);
-        var parsed = parseDocumentText(txt);
-        if (!firstParsed) firstParsed = parsed;
-        if (parsed.rawSupplier && !firstParsed.rawSupplier) firstParsed.rawSupplier = parsed.rawSupplier;
-        if (parsed.invoice && !firstParsed.invoice) firstParsed.invoice = parsed.invoice;
-        if (parsed.dateDetected) {
-          firstParsed.dateIso = parsed.dateIso;
-          firstParsed.dateDetected = true;
-        }
-        if (parsed.totalInclVat != null) firstParsed.totalInclVat = parsed.totalInclVat;
-        if (Array.isArray(parsed.items)) {
-          combinedItems = combinedItems.concat(parsed.items);
-        }
-        combinedRaw += (i > 0 ? "\n--- דף " + (i + 1) + " ---\n" : "") + (parsed.rawText || "");
-      } catch (err) {
-        addAlert("up", "⚠️ שגיאה בקריאת דף " + (i + 1) + ": " + (err && err.message ? err.message : "תקלה"));
-      }
-    }
-
-    setProgress(false, 100, "הסריקה הושלמה. בדוק ואשר את הפרטים למטה.");
-
-    if (!firstParsed) return;
-    firstParsed.items = combinedItems;
-    firstParsed.rawText = combinedRaw;
-    openVerificationDraft(firstParsed);
-  }
-
-  function renderPendingQueue() {
-    var box = $("pendingBox");
-    var thumbs = $("pendingThumbs");
-    thumbs.textContent = "";
-    if (!pendingFiles.length) {
-      box.classList.add("hidden");
-      return;
-    }
-    box.classList.remove("hidden");
-    $("pendingCount").textContent = pendingFiles.length + " דפים ממתינים לסריקה";
-
-    pendingFiles.forEach(function (f, idx) {
-      var wrap = el("div", "relative h-16 w-12 shrink-0 overflow-hidden rounded-lg border border-[var(--bd)]");
-      var img = document.createElement("img");
-      var u = URL.createObjectURL(f);
-      img.src = u;
-      img.className = "h-full w-full object-cover";
-      img.onload = function () { URL.revokeObjectURL(u); };
-
-      var rem = el("button", "absolute top-0.5 left-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-[9px] font-bold text-white", "✕");
-      rem.type = "button";
-      rem.addEventListener("click", function () {
-        pendingFiles.splice(idx, 1);
-        renderPendingQueue();
-      });
-      wrap.appendChild(img);
-      wrap.appendChild(rem);
-      thumbs.appendChild(wrap);
-    });
-  }
-
-  function handleIncomingFiles(files) {
-    if (!files || !files.length) return;
-    var auto = $("autoScanChk") && $("autoScanChk").checked;
-    if (auto && !pendingFiles.length) {
-      processFiles(files);
-      return;
-    }
-    pendingFiles = pendingFiles.concat(files);
-    renderPendingQueue();
-    if (auto) {
-      var batch = pendingFiles.slice();
-      pendingFiles = [];
-      renderPendingQueue();
-      processFiles(batch);
-    }
-  }
-
-  /* מצלמה ברצף (מצלמה אחורית) */
-  async function openBurstCamera(onDone) {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      toast("מצלמת דפדפן לא זמינה — אפשר להשתמש ב'צילום מהיר / העלאת דף'");
-      return;
-    }
-    var facing = "environment";
-    var stream = null;
-    var shots = [];
-    var urls = [];
-
-    var layer = el("div", "fixed inset-0 z-50 flex flex-col justify-between bg-slate-950 text-white p-3 sm:p-5");
-    var head = el("div", "flex items-center justify-between");
-    var hTitle = el("div", "text-sm sm:text-base font-bold", "📸 מצלמה ברצף (אחורית)");
-    var hCount = el("div", "rounded-full bg-blue-700 px-3 py-1 text-xs font-bold", "0 דפים");
-    head.appendChild(hTitle);
-    head.appendChild(hCount);
-
-    var stage = el("div", "relative my-2 flex-1 flex items-center justify-center overflow-hidden rounded-2xl bg-black");
-    var vid = document.createElement("video");
-    vid.setAttribute("playsinline", "");
-    vid.setAttribute("autoplay", "");
-    vid.muted = true;
-    vid.className = "max-h-full max-w-full object-contain";
-    stage.appendChild(vid);
-
-    var strip = el("div", "flex gap-2 overflow-x-auto py-1.5 min-h-[60px]");
-
-    var footer = el("div", "flex flex-wrap justify-center gap-2 pt-2");
-    var snapBtn = el("button", "rounded-2xl bg-blue-700 hover:bg-blue-800 px-5 py-3 text-sm font-extrabold text-white", "📸 צלם דף");
-    var flipBtn = el("button", "rounded-2xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-bold", "🔄 החלף מצלמה");
-    var doneBtn = el("button", "rounded-2xl bg-emerald-600 hover:bg-emerald-700 px-5 py-3 text-sm font-extrabold text-white", "✓ סיום וסריקה");
-    var exitBtn = el("button", "rounded-2xl border border-white/20 px-4 py-3 text-sm text-slate-300", "ביטול");
-    snapBtn.type = flipBtn.type = doneBtn.type = exitBtn.type = "button";
-
-    footer.appendChild(snapBtn);
-    footer.appendChild(flipBtn);
-    footer.appendChild(doneBtn);
-    footer.appendChild(exitBtn);
-
-    layer.appendChild(head);
-    layer.appendChild(stage);
-    layer.appendChild(strip);
-    layer.appendChild(footer);
-    document.body.appendChild(layer);
-
-    function stopCam() {
-      if (stream) {
-        stream.getTracks().forEach(function (t) { t.stop(); });
-        stream = null;
-      }
-    }
-    function closeCam() {
-      stopCam();
-      urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
-      layer.remove();
-    }
-    async function startCam() {
-      stopCam();
-      var tries = facing === "environment"
-        ? [{ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }, { video: { facingMode: "environment" }, audio: false }, { video: true, audio: false }]
-        : [{ video: { facingMode: { ideal: "user" } }, audio: false }, { video: true, audio: false }];
-      for (var i = 0; i < tries.length; i++) {
-        try {
-          stream = await navigator.mediaDevices.getUserMedia(tries[i]);
-          vid.srcObject = stream;
-          await vid.play();
-          hTitle.textContent = facing === "environment" ? "📸 מצלמה ברצף (אחורית)" : "📸 מצלמה ברצף (קדמית)";
-          return;
-        } catch (e) {}
-      }
-      toast("לא ניתן להפעיל את המצלמה בדפדפן זה");
-      closeCam();
-    }
-
-    snapBtn.addEventListener("click", function () {
-      if (!vid.videoWidth || !vid.videoHeight) return;
-      var c = document.createElement("canvas");
-      c.width = vid.videoWidth;
-      c.height = vid.videoHeight;
-      c.getContext("2d").drawImage(vid, 0, 0, c.width, c.height);
-      c.toBlob(function (blob) {
-        if (!blob) return;
-        shots.push(blob);
-        hCount.textContent = shots.length + " דפים";
-        var u = URL.createObjectURL(blob);
-        urls.push(u);
-        var im = document.createElement("img");
-        im.src = u;
-        im.className = "h-12 w-9 shrink-0 rounded-lg border border-white/30 object-cover";
-        strip.appendChild(im);
-        strip.scrollLeft = strip.scrollWidth;
-      }, "image/jpeg", 0.92);
-    });
-
-    flipBtn.addEventListener("click", function () {
-      facing = facing === "environment" ? "user" : "environment";
-      startCam();
-    });
-
-    doneBtn.addEventListener("click", function () {
-      var list = shots.slice();
-      closeCam();
-      if (list.length && typeof onDone === "function") onDone(list);
-    });
-
-    exitBtn.addEventListener("click", closeCam);
-    await startCam();
-  }
-
-  /* איסוף כל המוצרים במקום אחד לפי א'-ב' עם זיהוי הכי זול והיסטוריית מחירים */
-  function buildProductsList() {
-    var grouped = {}; // pKey -> { key, name, sku, offers: [{ sid, supplierName, sku, unitPrice, prevPrice, dateIso, hist }] }
-
-    Object.keys(state.suppliers).forEach(function (sid) {
-      var sup = state.suppliers[sid];
-      Object.keys(sup.items || {}).forEach(function (rawKey) {
-        var it = sup.items[rawKey];
-        var pKey = canonicalProductKey(rawKey);
-        var metaName = (state.productMeta[pKey] && state.productMeta[pKey].name) || it.name || rawKey;
-        var metaSku = (state.productMeta[pKey] && state.productMeta[pKey].sku) || it.sku || "";
-
-        if (!grouped[pKey]) {
-          grouped[pKey] = {
-            key: pKey,
-            name: metaName,
-            sku: metaSku,
-            offers: []
-          };
-        } else if (!grouped[pKey].sku && (it.sku || metaSku)) {
-          grouped[pKey].sku = it.sku || metaSku;
-        }
-
-        grouped[pKey].offers.push({
-          sid: sid,
-          supplierName: sup.name,
-          sku: it.sku || metaSku || "",
-          unitPrice: Number(it.unitPrice || 0),
-          prevPrice: it.prevPrice != null ? Number(it.prevPrice) : null,
-          dateIso: it.dateIso || "",
-          hist: Array.isArray(it.hist) ? it.hist : [[Number(it.unitPrice || 0), it.dateIso || ""]]
-        });
-      });
-    });
-
-    return Object.keys(grouped).map(function (k) {
-      var item = grouped[k];
-      item.offers.sort(function (a, b) {
-        return a.unitPrice - b.unitPrice || a.supplierName.localeCompare(b.supplierName, "he");
-      });
-      return item;
-    }).sort(function (a, b) {
-      return a.name.localeCompare(b.name, "he");
-    });
-  }
-
-  function renderProductsTable() {
-    var allProds = buildProductsList();
-    var q = norm($("productSearchInput").value || "");
-    var multiOnly = $("onlyMultiSupplierChk").checked;
-
-    var filtered = allProds.filter(function (p) {
-      if (multiOnly && p.offers.length < 2) return false;
-      if (!q) return true;
-      if (norm(p.name).indexOf(q) > -1 || norm(p.sku).indexOf(q) > -1) return true;
-      return p.offers.some(function (o) {
-        return norm(o.supplierName).indexOf(q) > -1 || norm(o.sku).indexOf(q) > -1;
-      });
-    });
-
-    var supCount = Object.keys(state.suppliers).length;
-    $("productsSummaryText").textContent = filtered.length + " מוצרים (מתוך " + allProds.length + ") · " + supCount + " ספקים";
-
-    var tbody = $("productsTbody");
-    tbody.textContent = "";
-
-    if (!filtered.length) {
-      var tr = el("tr");
-      var td = el("td", "p-6 text-center text-sm text-[var(--mu)]", "אין מוצרים להצגה. סרוק או העלה דף מחירים כדי למלא את הטבלה.");
-      td.colSpan = 5;
-      tr.appendChild(td);
-      tbody.appendChild(tr);
-      return;
-    }
-
-    filtered.forEach(function (p) {
-      var lowestPrice = p.offers.length ? p.offers[0].unitPrice : null;
-      var hasMultipleSuppliers = p.offers.length > 1;
-      var clickableRows = [];
-
-      p.offers.forEach(function (off, idx) {
-        var isCheapest = hasMultipleSuppliers && off.unitPrice === lowestPrice;
-        var tr = el("tr", "cursor-pointer hover:bg-blue-500/5 transition");
-
-        var tdName = el("td", "p-3 font-bold");
-        if (idx === 0) {
-          tdName.textContent = p.name;
-          if (hasMultipleSuppliers) {
-            var countTag = el("span", "mr-2 rounded bg-blue-500/10 px-1.5 py-0.5 text-[11px] font-bold text-blue-700 dark:text-blue-300", p.offers.length + " ספקים");
-            tdName.appendChild(countTag);
-          }
-        }
-
-        var tdSku = el("td", "p-3 text-xs text-[var(--mu)]", off.sku || p.sku || "—");
-        var tdSup = el("td", "p-3 " + (isCheapest ? "font-extrabold text-emerald-700 dark:text-emerald-400" : ""), off.supplierName);
-        var tdPrice = el("td", "p-3 " + (isCheapest ? "font-extrabold text-emerald-700 dark:text-emerald-400" : "font-semibold"), fmt(off.unitPrice));
-
-        var tdCheap = el("td", "p-3");
-        if (isCheapest) {
-          tdCheap.appendChild(el("span", "best-badge", "✓ הכי זול"));
-        } else if (hasMultipleSuppliers && lowestPrice !== null) {
-          var diff = (off.unitPrice - lowestPrice).toFixed(2);
-          tdCheap.appendChild(el("span", "text-xs text-[var(--mu)]", "+" + diff + " ₪"));
-        } else {
-          tdCheap.appendChild(el("span", "text-xs text-[var(--mu)]", "ספק יחיד"));
-        }
-
-        tr.appendChild(tdName);
-        tr.appendChild(tdSku);
-        tr.appendChild(tdSup);
-        tr.appendChild(tdPrice);
-        tr.appendChild(tdCheap);
-        tbody.appendChild(tr);
-        clickableRows.push(tr);
-      });
-
-      // שורת היסטוריית מחירים נפתחת בלחיצה
-      var histTr = el("tr", "hidden bg-[var(--card-2)]");
-      var histTd = el("td", "p-3 text-xs");
-      histTd.colSpan = 5;
-      histTd.appendChild(el("div", "font-extrabold mb-1 text-[var(--tx)]", "היסטוריית מחירים — " + p.name + ":"));
-
-      p.offers.forEach(function (off) {
-        var hList = (off.hist || []).map(function (entry) {
-          return fmt(entry[0]) + (entry[1] ? " (" + dspDate(entry[1]) + ")" : "");
-        }).join(" ← ");
-        histTd.appendChild(el("div", "py-0.5 text-[var(--mu)]", "• " + off.supplierName + ": " + (hList || fmt(off.unitPrice))));
-      });
-
-      histTr.appendChild(histTd);
-      tbody.appendChild(histTr);
-
-      clickableRows.forEach(function (r) {
-        r.addEventListener("click", function () {
-          histTr.classList.toggle("hidden");
-        });
-      });
-    });
-  }
-
-  /* איחוד שמות כפולים ידני */
-  function renderMergeSelectors() {
-    var kind = $("mergeKind").value;
-    var list = [];
-
-    if (kind === "p") {
-      var prods = buildProductsList();
-      list = prods.map(function (p) { return { val: p.key, label: p.name }; });
-    } else {
-      list = Object.keys(state.suppliers).map(function (sid) {
-        return { val: sid, label: state.suppliers[sid].name };
-      }).sort(function (a, b) { return a.label.localeCompare(b.label, "he"); });
-    }
-
-    ["mergeSource", "mergeTarget"].forEach(function (id) {
-      var sel = $(id);
-      sel.textContent = "";
-      list.forEach(function (item) {
-        var opt = el("option", null, item.label);
-        opt.value = item.val;
-        sel.appendChild(opt);
-      });
-    });
-  }
-
-  async function runManualMerge() {
-    var kind = $("mergeKind").value;
-    var src = $("mergeSource").value;
-    var dst = $("mergeTarget").value;
-    if (!src || !dst || src === dst) {
-      toast("בחר שני פריטים שונים לאיחוד");
-      return;
-    }
-
-    var srcLabel = $("mergeSource").selectedOptions[0].textContent;
-    var dstLabel = $("mergeTarget").selectedOptions[0].textContent;
-    var ok = await confirmDialog("לאחד את \"" + srcLabel + "\" אל \"" + dstLabel + "\"?", "אישור איחוד שמות");
-    if (!ok) return;
-
-    if (kind === "p") {
-      Object.keys(state.productAliases).forEach(function (k) {
-        if (state.productAliases[k] === src) state.productAliases[k] = dst;
-      });
-      state.productAliases[src] = dst;
-
-      Object.keys(state.suppliers).forEach(function (sid) {
-        var items = state.suppliers[sid].items || {};
-        if (items[src]) {
-          if (items[dst]) {
-            items[dst].hist = (items[dst].hist || []).concat(items[src].hist || []);
-          } else {
-            items[dst] = items[src];
-          }
-          delete items[src];
-        }
-      });
-      if (state.productMeta[src] && !state.productMeta[dst]) {
-        state.productMeta[dst] = state.productMeta[src];
-      }
-      delete state.productMeta[src];
-    } else {
-      var supSrc = state.suppliers[src];
-      var supDst = state.suppliers[dst];
-      if (supSrc && supDst) {
-        Object.keys(supSrc.items || {}).forEach(function (pKey) {
-          if (supDst.items[pKey]) {
-            supDst.items[pKey].hist = (supDst.items[pKey].hist || []).concat(supSrc.items[pKey].hist || []);
-          } else {
-            supDst.items[pKey] = supSrc.items[pKey];
-          }
-        });
-        supDst.debts = (supDst.debts || []).concat(supSrc.debts || []);
-
-        Object.keys(state.supplierAliases).forEach(function (rawK) {
-          if (state.supplierAliases[rawK] === src) state.supplierAliases[rawK] = dst;
-        });
-        delete state.suppliers[src];
-      }
-    }
-
-    saveState();
-    renderAll();
-    toast("האיחוד בוצע בהצלחה");
-  }
-
-  /* רנדור חובות: סיכום כללי, סיכום לכל ספק, וסידור לפי חודש -> א'-ב' -> תאריכים מהראשון לאחרון */
-  function renderDebtsTab() {
-    var allDebts = [];
-    var totalAll = 0;
-    var bySupMap = {};
-
-    Object.keys(state.suppliers).forEach(function (sid) {
-      var sup = state.suppliers[sid];
-      (sup.debts || []).forEach(function (d) {
-        var amt = Number(d.totalInclVat || 0);
-        var iso = d.dateIso || isoToday();
-        totalAll += amt;
-        bySupMap[sup.name] = (bySupMap[sup.name] || 0) + amt;
-        allDebts.push({
-          sid: sid,
-          sup: sup,
-          debt: d,
-          supplierName: sup.name,
-          invoice: d.invoice || "",
-          dateIso: iso,
-          monthKey: iso.slice(0, 7),
-          totalInclVat: amt
-        });
-      });
-    });
-
-    $("grandTotalDebt").textContent = fmt(totalAll);
-
-    // סיכום חוב כולל לכל ספק
-    var supSummaryEl = $("supplierDebtTotals");
-    supSummaryEl.textContent = "";
-    var supKeys = Object.keys(bySupMap).sort(function (a, b) { return a.localeCompare(b, "he"); });
-    if (!supKeys.length) {
-      supSummaryEl.appendChild(el("div", "py-2 text-xs text-[var(--mu)]", "אין חובות פתוחים לספקים."));
-    } else {
-      supKeys.forEach(function (sName) {
-        var row = el("div", "flex items-center justify-between py-2 text-sm");
-        row.appendChild(el("span", "font-bold", sName));
-        row.appendChild(el("span", "font-extrabold text-rose-600 dark:text-rose-400", fmt(bySupMap[sName])));
-        supSummaryEl.appendChild(row);
-      });
-    }
-
-    // קיבוץ לפי חודש (למשל יוני ואחריו יולי) ובכל חודש מיון לפי א'-ב' ואז תאריכים מהראשון לאחרון
-    var monthContainer = $("debtsByMonthContainer");
-    monthContainer.textContent = "";
-
-    if (!allDebts.length) {
-      var emptyCard = el("div", "card p-6 text-center text-sm text-[var(--mu)]", "אין חובות פתוחים להצגה.");
-      monthContainer.appendChild(emptyCard);
-      return;
-    }
-
-    var months = {};
-    allDebts.forEach(function (entry) {
-      if (!months[entry.monthKey]) months[entry.monthKey] = [];
-      months[entry.monthKey].push(entry);
-    });
-
-    var sortedMonths = Object.keys(months).sort(function (a, b) { return a.localeCompare(b); });
-
-    sortedMonths.forEach(function (mKey) {
-      var list = months[mKey].slice();
-      list.sort(function (a, b) {
-        var byAlpha = a.supplierName.localeCompare(b.supplierName, "he");
-        if (byAlpha !== 0) return byAlpha;
-        return a.dateIso.localeCompare(b.dateIso);
-      });
-
-      var monthSum = list.reduce(function (acc, item) { return acc + item.totalInclVat; }, 0);
-      var monthLabel = mKey;
-      try {
-        monthLabel = new Date(mKey + "-01T12:00:00").toLocaleDateString("he-IL", { month: "long", year: "numeric" });
-      } catch (e) {}
-
-      var mCard = el("div", "card p-4 sm:p-5 space-y-2.5");
-      var mHead = el("div", "flex items-center justify-between border-b border-[var(--bd)] pb-2.5");
-      mHead.appendChild(el("h3", "text-base font-extrabold", monthLabel));
-      mHead.appendChild(el("span", "text-sm font-extrabold text-rose-600 dark:text-rose-400", "סה״כ לחודש: " + fmt(monthSum)));
-      mCard.appendChild(mHead);
-
-      list.forEach(function (entry) {
-        var row = el("div", "flex flex-wrap items-center justify-between gap-3 py-2.5 border-b last:border-b-0 border-[var(--bd)]");
-
-        var details = el("div", "space-y-0.5");
-        var topLine = el("div", "text-sm font-extrabold");
-        topLine.textContent = entry.supplierName + " — " + fmt(entry.totalInclVat) + " כולל מע״מ";
-        if (entry.invoice) {
-          topLine.textContent += " · חשבונית #" + entry.invoice;
-        }
-
-        var subLine = el("div", "text-xs text-[var(--mu)]", "תאריך: " + dspDate(entry.dateIso));
-        details.appendChild(topLine);
-        details.appendChild(subLine);
-
-        var paidBtn = el("button", "rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition", "שולם");
-        paidBtn.type = "button";
-        paidBtn.addEventListener("click", async function () {
-          var ok = await confirmDialog(
-            "לסמן את החוב של \"" + entry.supplierName + "\" בסך " + fmt(entry.totalInclVat) + " כשולם ולמחוק אותו מהרשימה?",
-            "מחיקת חוב ששולם"
-          );
-          if (!ok) return;
-
-          entry.sup.debts = (entry.sup.debts || []).filter(function (d) { return d !== entry.debt; });
-          saveState();
-          renderDebtsTab();
-          toast("החוב סומן כשולם ונמחק");
-        });
-
-        row.appendChild(details);
-        row.appendChild(paidBtn);
-        mCard.appendChild(row);
-      });
-
-      monthContainer.appendChild(mCard);
-    });
-  }
-
-  /* ייצוא לאקסל */
-  function exportToExcel() {
-    if (!window.XLSX) {
-      toast("ספריית Excel לא נטענה");
-      return;
-    }
-
-    var productsRows = [["תיאור מוצר", "מק״ט", "ספק / חברה", "מחיר ליחידה", "הכי זול?"]];
-    var historyRows = [["תיאור מוצר", "מק״ט", "ספק / חברה", "מחיר ליחידה", "תאריך"]];
-    var debtsRows = [["חודש", "ספק / חברה", "מספר חשבונית", "תאריך", "סכום כולל מע״מ"]];
-
-    buildProductsList().forEach(function (p) {
-      var minP = p.offers.length ? p.offers[0].unitPrice : null;
-      p.offers.forEach(function (o) {
-        productsRows.push([
-          p.name,
-          o.sku || p.sku || "",
-          o.supplierName,
-          o.unitPrice,
-          p.offers.length > 1 && o.unitPrice === minP ? "כן" : ""
-        ]);
-        (o.hist || []).forEach(function (h) {
-          historyRows.push([p.name, o.sku || p.sku || "", o.supplierName, h[0], dspDate(h[1] || "")]);
-        });
-      });
-    });
-
-    Object.keys(state.suppliers).forEach(function (sid) {
-      var sup = state.suppliers[sid];
-      (sup.debts || []).forEach(function (d) {
-        var iso = d.dateIso || isoToday();
-        debtsRows.push([iso.slice(0, 7), sup.name, d.invoice || "", dspDate(iso), d.totalInclVat]);
-      });
-    });
-
-    var wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(productsRows), "מוצרים ומחירים");
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(historyRows), "היסטוריית מחירים");
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(debtsRows), "חובות פתוחים");
-    wb.Workbook = { Views: [{ RTL: true }] };
-
-    XLSX.writeFile(wb, "מעקב-מחירים-" + isoToday() + ".xlsx");
-    toast("קובץ האקסל הורד בהצלחה");
-  }
-
-  function renderAll() {
-    renderProductsTable();
-    renderMergeSelectors();
-    renderDebtsTab();
-  }
-
-  function bindEvents() {
-    document.querySelectorAll(".main-tab").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var tab = btn.getAttribute("data-tab");
-        document.querySelectorAll(".main-tab").forEach(function (b) {
-          var isAct = b === btn;
-          b.className = isAct
-            ? "main-tab rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white shrink-0 transition"
-            : "main-tab rounded-xl border border-[var(--bd)] bg-[var(--card-2)] px-4 py-2 text-sm font-semibold text-[var(--mu)] shrink-0 transition";
-        });
-        ["scan", "products", "debts", "settings"].forEach(function (sec) {
-          $("tab-" + sec).classList.toggle("hidden", sec !== tab);
-        });
-      });
-    });
-
-    $("themeBtn").addEventListener("click", toggleTheme);
-    $("exportExcelBtn").addEventListener("click", exportToExcel);
-
-    $("burstCamBtn").addEventListener("click", function () {
-      openBurstCamera(function (blobs) { handleIncomingFiles(blobs); });
-    });
-
-    $("quickCamInput").addEventListener("change", function (e) {
-      var fs = Array.from(e.target.files || []);
-      e.target.value = "";
-      if (fs.length) handleIncomingFiles(fs);
-    });
-
-    $("galleryInput").addEventListener("change", function (e) {
-      var fs = Array.from(e.target.files || []);
-      e.target.value = "";
-      if (fs.length) handleIncomingFiles(fs);
-    });
-
-    document.addEventListener("paste", function (e) {
-      var imgs = Array.from((e.clipboardData && e.clipboardData.files) || []).filter(function (f) {
-        return /^image\//.test(f.type);
-      });
-      if (imgs.length) handleIncomingFiles(imgs);
-    });
-
-    $("scanPendingBtn").addEventListener("click", function () {
-      if (!pendingFiles.length) return;
-      var batch = pendingFiles.slice();
-      pendingFiles = [];
-      renderPendingQueue();
-      processFiles(batch);
-    });
-
-    $("clearPendingBtn").addEventListener("click", function () {
-      pendingFiles = [];
-      renderPendingQueue();
-    });
-
-    $("manualDocBtn").addEventListener("click", function () {
-      openVerificationDraft({
-        rawSupplier: "",
-        supplierDetected: false,
-        invoice: "",
-        dateIso: isoToday(),
-        dateDetected: true,
-        totalInclVat: null,
-        items: [{ name: "", sku: "", qty: 1, unitPrice: 0, lineTotal: 0 }],
-        rawText: "הזנה ידנית"
-      });
-    });
-
-    $("supYesBtn").addEventListener("click", function () {
-      $("supEditRow").classList.add("hidden");
-      toast("שם הספק אושר");
-    });
-
-    $("supNoBtn").addEventListener("click", function () {
-      $("supEditRow").classList.remove("hidden");
-      $("vSupplier").focus();
-    });
-
-    $("supApplyBtn").addEventListener("click", function () {
-      var val = $("vSupplier").value.trim();
-      if (!val) {
-        toast("הזן שם ספק");
+    function parseInvoiceText() {
+      const supplier = cleanHebrewText(document.getElementById("supplier-name").value) || "ספק כללי";
+      const doc = cleanHebrewText(document.getElementById("doc-number").value) || "";
+      const raw = document.getElementById("raw-text").value || "";
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      if (!lines.length) {
+        renderParsedRows();
         return;
       }
-      $("supEditRow").classList.add("hidden");
-      toast("שם הספק עודכן ל: " + val);
-    });
 
-    $("dateConfirmBtn").addEventListener("click", function () {
-      var parsed = parseDateToIso($("vDate").value);
-      if (!parsed) {
-        toast("תאריך לא תקין — הזן YYYY-MM-DD או יום.חודש.שנה");
-        return;
-      }
-      $("vDate").value = parsed;
-      $("dateMatchTag").textContent = "✓ אושר (" + dspDate(parsed) + ")";
-      toast("התאריך אושר");
-    });
+      const newlyParsed = [];
 
-    $("vTotal").addEventListener("input", function () {
-      if (activeDraft) updateTotalCheck(activeDraft);
-    });
+      for (const line of lines) {
+        const parts = line.split(/[|\t]+/).map(p => cleanHebrewText(p)).filter(Boolean);
+        if (parts.length >= 4) {
+          const total = parseNumber(parts[parts.length - 1]);
+          const unitPrice = parseNumber(parts[parts.length - 2]);
+          const qty = parseNumber(parts[parts.length - 3]);
+          const desc = parts.find(p => /[א-ת]/.test(p)) || parts[0];
+          const code = parts.find(p => /^[A-Za-z0-9-]{4,}$/.test(p) && !/^729\d{9,11}$/.test(p)) || "";
+          const barcode = parts.find(p => /^729\d{9,11}$/.test(p)) || "";
 
-    $("vAddRowBtn").addEventListener("click", function () {
-      if (!activeDraft) return;
-      activeDraft.items = activeDraft.items || [];
-      activeDraft.items.push({ name: "", sku: "", qty: 1, unitPrice: 0, lineTotal: 0 });
-      renderDraftRows();
-      updateTotalCheck(activeDraft);
-    });
-
-    $("vCancelBtn").addEventListener("click", function () {
-      activeDraft = null;
-      $("verifyCard").classList.add("hidden");
-    });
-
-    $("vSaveBtn").addEventListener("click", saveVerifiedDraft);
-
-    $("productSearchInput").addEventListener("input", renderProductsTable);
-    $("onlyMultiSupplierChk").addEventListener("change", renderProductsTable);
-    $("mergeKind").addEventListener("change", renderMergeSelectors);
-    $("mergeRunBtn").addEventListener("click", runManualMerge);
-
-    $("addDebtManualBtn").addEventListener("click", function () {
-      openVerificationDraft({
-        rawSupplier: "",
-        supplierDetected: false,
-        invoice: "",
-        dateIso: isoToday(),
-        dateDetected: true,
-        totalInclVat: null,
-        items: [],
-        rawText: "הוספת חוב ידנית"
-      });
-    });
-
-    $("backupJsonBtn").addEventListener("click", function () {
-      var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "גיבוי-מחירים-וחובות-" + isoToday() + ".json";
-      a.click();
-      toast("קובץ הגיבוי הורד");
-    });
-
-    $("restoreJsonInput").addEventListener("change", function (e) {
-      var file = e.target.files && e.target.files[0];
-      e.target.value = "";
-      if (!file) return;
-      var r = new FileReader();
-      r.onload = async function () {
-        try {
-          var p = JSON.parse(String(r.result || "{}"));
-          if (!p || typeof p !== "object" || !p.suppliers) {
-            toast("קובץ הגיבוי אינו תקין");
-            return;
-          }
-          var ok = await confirmDialog("לשחזר את הנתונים מהקובץ ולהחליף את הנתונים הנוכחיים?", "שחזור גיבוי");
-          if (!ok) return;
-          state.suppliers = p.suppliers || {};
-          state.supplierAliases = p.supplierAliases || {};
-          state.productAliases = p.productAliases || {};
-          state.productMeta = p.productMeta || {};
-          saveState();
-          renderAll();
-          toast("הגיבוי שוחזר");
-        } catch (err) {
-          toast("שגיאה בקריאת קובץ הגיבוי");
+          newlyParsed.push({
+            supplier,
+            doc,
+            desc,
+            code,
+            barcode,
+            qty,
+            unitPrice,
+            total: total !== 0 ? total : Number((qty * unitPrice).toFixed(2))
+          });
+        } else {
+          newlyParsed.push({
+            supplier,
+            doc,
+            desc: cleanHebrewText(line),
+            code: "",
+            barcode: "",
+            qty: 1,
+            unitPrice: 0,
+            total: 0
+          });
         }
-      };
-      r.readAsText(file);
-    });
+      }
 
-    $("saveKeyBtn").addEventListener("click", function () {
-      var k = ($("geminiKeyInput") ? $("geminiKeyInput").value : "").trim();
-      try { localStorage.setItem(GEMINI_KEY_STORAGE, k); } catch (e) {}
-      toast(k ? "מפתח Gemini נשמר מקומית" : "המפתח נוקה — שימוש ב-OCR מקומי חינמי");
-    });
-
-    $("wipeAllBtn").addEventListener("click", async function () {
-      var ok = await confirmDialog("למחוק את כל הספקים, המוצרים, ההיסטוריה והחובות?", "מחיקת כל הנתונים");
-      if (!ok) return;
-      state = { suppliers: {}, supplierAliases: {}, productAliases: {}, productMeta: {} };
+      state.items = [...newlyParsed, ...state.items];
       saveState();
-      renderAll();
-      toast("כל הנתונים נמחקו");
-    });
-  }
+      renderParsedRows();
+      renderCatalog();
+      renderDebts();
+    }
 
-  initTheme();
-  loadState();
-  bindEvents();
-  renderAll();
-})();
-</script>
+    function renderParsedRows() {
+      const tbody = document.getElementById("parsed-rows-body");
+      tbody.innerHTML = "";
+      state.items.forEach((item, idx) => {
+        const tr = document.createElement("tr");
+        const totalClass = item.total < 0 ? "neg" : "pos";
+        tr.innerHTML = `
+          <td class="rtl-iso">${escapeHtml(item.desc)}</td>
+          <td class="ltr">${escapeHtml(item.code)}</td>
+          <td class="ltr">${escapeHtml(item.barcode)}</td>
+          <td class="ltr">${item.qty}</td>
+          <td class="ltr">${formatMoney(item.unitPrice)}</td>
+          <td class="ltr ${totalClass}">${formatMoney(item.total)}</td>
+          <td><button onclick="removeItem(${idx})">מחק</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function removeItem(index) {
+      state.items.splice(index, 1);
+      saveState();
+      renderParsedRows();
+      renderCatalog();
+      renderDebts();
+    }
+
+    function renderCatalog() {
+      const q = cleanHebrewText(document.getElementById("search-catalog")?.value || "").toLowerCase();
+      const tbody = document.getElementById("catalog-body");
+      tbody.innerHTML = "";
+
+      const filtered = state.items.filter(item => {
+        if (!q) return true;
+        return (
+          (item.desc || "").toLowerCase().includes(q) ||
+          (item.code || "").toLowerCase().includes(q) ||
+          (item.supplier || "").toLowerCase().includes(q)
+        );
+      });
+
+      filtered.forEach(item => {
+        const tr = document.createElement("tr");
+        const totalClass = item.total < 0 ? "neg" : "pos";
+        tr.innerHTML = `
+          <td class="rtl-iso">${escapeHtml(item.supplier)}</td>
+          <td class="rtl-iso"><strong>${escapeHtml(item.desc)}</strong></td>
+          <td class="ltr">${escapeHtml(item.code || item.barcode || "-")}</td>
+          <td class="ltr">${item.qty}</td>
+          <td class="ltr">${formatMoney(item.unitPrice)}</td>
+          <td class="ltr ${totalClass}">${formatMoney(item.total)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderDebts() {
+      const tbody = document.getElementById("debts-body");
+      tbody.innerHTML = "";
+
+      const map = new Map();
+      for (const item of state.items) {
+        const key = `${item.doc || "ללא"}__${item.supplier || "ספק"}`;
+        if (!map.has(key)) {
+          map.set(key, { doc: item.doc || "-", supplier: item.supplier || "-", count: 0, net: 0 });
+        }
+        const entry = map.get(key);
+        entry.count += 1;
+        entry.net += Number(item.total) || 0;
+      }
+
+      for (const entry of map.values()) {
+        const vat = entry.net * 0.18;
+        const gross = entry.net + vat;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="ltr">${escapeHtml(entry.doc)}</td>
+          <td class="rtl-iso">${escapeHtml(entry.supplier)}</td>
+          <td class="ltr">${entry.count}</td>
+          <td class="ltr">${formatMoney(entry.net)}</td>
+          <td class="ltr">${formatMoney(vat)}</td>
+          <td class="ltr ${gross < 0 ? "neg" : "pos"}">${formatMoney(gross)}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function buildStandaloneCatalogHTML() {
+      const rowsHtml = state.items.map(item => `
+        <tr>
+          <td class="rtl">${escapeHtml(item.supplier)}</td>
+          <td class="rtl"><strong>${escapeHtml(item.desc)}</strong></td>
+          <td class="ltr">${escapeHtml(item.code || item.barcode || "-")}</td>
+          <td class="ltr">${item.qty}</td>
+          <td class="ltr">${formatMoney(item.unitPrice)}</td>
+          <td class="ltr">${formatMoney(item.total)}</td>
+        </tr>
+      `).join("\n");
+
+      return `<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>דף כל המוצרים והמחירים — בדק בית ויזגאן</title>
+  <style>
+    body { font-family: Arial, sans-serif; direction: rtl; margin: 24px; color: #0f172a; }
+    h1 { margin: 0 0 8px; }
+    p { color: #475569; margin: 0 0 18px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #cbd5e1; padding: 10px 12px; }
+    th { background: #f1f5f9; text-align: right; }
+    .rtl { direction: rtl; unicode-bidi: isolate; text-align: right; }
+    .ltr { direction: ltr; unicode-bidi: isolate; text-align: left; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom: 14px;">
+    <button onclick="window.print()">הדפס / שמור כ-PDF</button>
+  </div>
+  <h1>כל המוצרים והמחירים</h1>
+  <p>הופק מתוך מערכת המעקב — בדק בית ויזגאן</p>
+  <table>
+    <thead>
+      <tr>
+        <th>ספק</th>
+        <th>תיאור מוצר</th>
+        <th>מק״ט / ברקוד</th>
+        <th>כמות</th>
+        <th>מחיר יח׳ (₪)</th>
+        <th>סה״כ (₪)</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+    </tbody>
+  </table>
+</body>
+</html>`;
+    }
+
+    function openStandaloneCatalog() {
+      const html = buildStandaloneCatalogHTML();
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+    }
+
+    function exportCatalogCSV() {
+      const BOM = "\uFEFF";
+      const header = ["ספק", "מסמך", "תיאור מוצר", "מקט", "ברקוד", "כמות", "מחיר יחידה", "סהכ"];
+      const lines = [header.join(",")];
+      for (const item of state.items) {
+        const row = [
+          item.supplier,
+          item.doc,
+          item.desc,
+          item.code,
+          item.barcode,
+          item.qty,
+          formatMoney(item.unitPrice),
+          formatMoney(item.total)
+        ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`);
+        lines.push(row.join(","));
+      }
+      const blob = new Blob([BOM + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "מוצרים_ומחירים_ויזגאן.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    renderParsedRows();
+    renderCatalog();
+    renderDebts();
+  </script>
 </body>
 </html>
