@@ -484,13 +484,26 @@
           </button>
         </div>
 
-        <div class="sub-card p-4 space-y-2.5">
-          <div class="text-sm font-bold">מנוע קריאת טקסט (ברירת מחדל: Tesseract OCR מקומי)</div>
-          <p class="text-xs text-[var(--mu)]">ברירת המחדל פועלת 100% במכשיר ללא חשבון או מגבלה. אם תרצה בעתיד להשתמש ב-OpenAI Vision מרחוק, ניתן להזין מפתח אופציונלי (נשמר מקומית בלבד בדפדפן שלך):</p>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input id="apiKeyInput" type="password" placeholder="מפתח OpenAI אופציונלי (sk-...)" class="flex-1 rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2 text-sm">
-            <button id="saveApiKeyBtn" type="button" class="rounded-xl border border-[var(--bd)] bg-[var(--card)] px-4 py-2 text-sm font-bold hover:border-blue-500">
-              שמור הגדרה
+        <div class="sub-card p-4 space-y-3">
+          <div class="text-sm font-bold">מנוע קריאת טקסט: OCR מקומי משופר + חיבור Gemini API (שכבה חינמית)</div>
+          <p class="text-xs text-[var(--mu)]">ברירת המחדל פועלת 100% מקומית וחינמית עם עיבוד תמונה משופר לעברית ומספרים (<code>Tesseract.js</code>). בנוסף, ניתן להזין מפתח <strong>Gemini API</strong> חינמי מ-Google AI Studio (<code>AIza...</code>) לקריאה מדויקת במיוחד של חשבוניות — המפתח נשמר מקומית בדפדפן שלך בלבד, ואם תיגמר מכסה חינמית או תהיה בעיית רשת, המערכת תחזור אוטומטית למנוע המקומי.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-[var(--mu)] mb-1">מפתח Gemini API חינמי (AIza...)</label>
+              <input id="geminiKeyInput" type="password" placeholder="הדבק מפתח Gemini (AIza...)" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[var(--mu)] mb-1">מודל Gemini</label>
+              <select id="geminiModelSelect" class="w-full rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2 text-sm">
+                <option value="gemini-2.5-flash">gemini-2.5-flash (מומלץ לשכבה החינמית)</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash (מהיר)</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2 pt-1">
+            <input id="apiKeyInput" type="password" placeholder="אופציונלי: מפתח OpenAI (sk-...)" class="flex-1 rounded-xl border border-[var(--bd)] bg-[var(--card)] px-3 py-2 text-sm">
+            <button id="saveApiKeyBtn" type="button" class="rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-sm font-bold text-white">
+              שמור הגדרות מנוע
             </button>
           </div>
         </div>
@@ -504,6 +517,8 @@
 
   var LS_DATA = "price-tracker-pro-v3";
   var LS_API = "price-tracker-openai-key";
+  var LS_GEMINI_KEY = "price-tracker-gemini-key";
+  var LS_GEMINI_MODEL = "price-tracker-gemini-model";
   var LS_THEME = "price-tracker-theme";
 
   var DB = {
@@ -678,8 +693,16 @@
       console.error("Failed loading DB:", e);
     }
     var savedKey = "";
-    try { savedKey = localStorage.getItem(LS_API) || ""; } catch (e) {}
+    var savedGeminiKey = "";
+    var savedGeminiModel = "gemini-2.5-flash";
+    try {
+      savedKey = localStorage.getItem(LS_API) || "";
+      savedGeminiKey = localStorage.getItem(LS_GEMINI_KEY) || "";
+      savedGeminiModel = localStorage.getItem(LS_GEMINI_MODEL) || "gemini-2.5-flash";
+    } catch (e) {}
     if ($("apiKeyInput")) $("apiKeyInput").value = savedKey;
+    if ($("geminiKeyInput")) $("geminiKeyInput").value = savedGeminiKey;
+    if ($("geminiModelSelect")) $("geminiModelSelect").value = savedGeminiModel;
   }
 
   function saveData() {
@@ -888,21 +911,26 @@
     });
   }
 
-  /* עיבוד מקדים של תמונה לשיפור דיוק OCR בעברית */
+  /* עיבוד מקדים משופר ל-OCR בעברית ומספרים (הבהרת רקע + ניגודיות מותאמת + חידוד) */
   function preprocessForOcr(fileOrBlob) {
     return new Promise(function (resolve) {
       var url = URL.createObjectURL(fileOrBlob);
       var img = new Image();
       img.onload = function () {
         try {
-          var maxDim = 2200;
+          var maxDim = 2400;
           var w = img.naturalWidth || img.width;
           var h = img.naturalHeight || img.height;
-          if (w > maxDim || h > maxDim) {
+          if (w > 0 && h > 0 && w < 1100 && h < 1100) {
+            var scaleUp = Math.min(1.6, 1400 / Math.max(w, h));
+            w = Math.round(w * scaleUp);
+            h = Math.round(h * scaleUp);
+          } else if (w > maxDim || h > maxDim) {
             var ratio = Math.min(maxDim / w, maxDim / h);
             w = Math.round(w * ratio);
             h = Math.round(h * ratio);
           }
+
           var canvas = document.createElement("canvas");
           canvas.width = w;
           canvas.height = h;
@@ -913,19 +941,44 @@
 
           var imgData = ctx.getImageData(0, 0, w, h);
           var d = imgData.data;
-          var contrast = 1.35;
-          var intercept = 128 * (1 - contrast);
+
+          // חישוב היסטוגרמה קלה לניקוי רקע אפרורי בהיר בלי לשבור קווים דקים בעברית
+          var hist = new Int32Array(256);
+          var totalPx = d.length / 4;
           for (var i = 0; i < d.length; i += 4) {
-            var gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            var adj = Math.max(0, Math.min(255, gray * contrast + intercept));
-            d[i] = d[i + 1] = d[i + 2] = adj;
+            var g0 = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+            hist[g0]++;
+          }
+          var p90Count = Math.floor(totalPx * 0.90);
+          var acc = 0;
+          var bgLevel = 235;
+          for (var b = 255; b >= 0; b--) {
+            acc += hist[b];
+            if (acc >= totalPx - p90Count) {
+              bgLevel = Math.max(170, Math.min(252, b));
+              break;
+            }
+          }
+
+          var contrast = 1.45;
+          var intercept = 128 * (1 - contrast);
+          for (var j = 0; j < d.length; j += 4) {
+            var gray = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+            var adj = gray * contrast + intercept;
+            if (gray > bgLevel - 8) {
+              adj = Math.max(adj, 248);
+            } else if (gray < 95) {
+              adj = adj * 0.82;
+            }
+            adj = Math.max(0, Math.min(255, adj));
+            d[j] = d[j + 1] = d[j + 2] = adj;
           }
           ctx.putImageData(imgData, 0, 0);
 
           canvas.toBlob(function (outBlob) {
             URL.revokeObjectURL(url);
             resolve(outBlob || fileOrBlob);
-          }, "image/jpeg", 0.92);
+          }, "image/jpeg", 0.95);
         } catch (err) {
           URL.revokeObjectURL(url);
           resolve(fileOrBlob);
@@ -937,6 +990,46 @@
       };
       img.src = url;
     });
+  }
+
+  /* קריאה ל-Gemini API (שכבה חינמית ב-Google AI Studio) עם נפילה חלקה ל-OCR מקומי */
+  async function recognizeWithGemini(blob, apiKey, model) {
+    var b64 = await blobToBase64(blob);
+    var chosenModel = model || "gemini-2.5-flash";
+    var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(chosenModel) + ":generateContent?key=" + encodeURIComponent(apiKey);
+    var promptText = [
+      "אתה מנוע OCR מדויק לחשבוניות, קבלות ומחירונים בעברית ובאנגלית.",
+      "חלץ את כל הטקסט המלא מתוך התמונה בצורה מסודרת, כולל שם הספק, מספר חשבונית, תאריך, כל שורות המוצרים (שם מוצר, מק"ט אם קיים, כמות, מחיר יחידה, סה"כ שורה) וסה"כ לתשלום כולל מע"מ.",
+      "החזר טקסט ברור וקריא בעברית ובמספרים ללא המצאות."
+    ].join("
+");
+
+    var resp = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: promptText },
+            { inlineData: { mimeType: blob.type || "image/jpeg", data: b64 } }
+          ]
+        }],
+        generationConfig: { temperature: 0 }
+      })
+    });
+
+    if (!resp.ok) {
+      var errText = "";
+      try { errText = await resp.text(); } catch (e) {}
+      throw new Error("Gemini API status " + resp.status + (errText ? ": " + errText.slice(0, 140) : ""));
+    }
+
+    var data = await resp.json();
+    var parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+    var out = parts.map(function (pt) { return pt.text || ""; }).join("
+").trim();
+    if (!out) throw new Error("Gemini returned empty text");
+    return out;
   }
 
   /* ניהול תור תמונות ממתינות */
@@ -1023,10 +1116,16 @@
       var worker = await window.Tesseract.createWorker("heb+eng", 1, {
         logger: function (m) {
           if (m && m.status === "recognizing text" && typeof m.progress === "number") {
-            setProgress(true, 20 + m.progress * 70, "קורא טקסט מהתמונה…");
+            setProgress(true, 20 + m.progress * 70, "קורא טקסט מהתמונה (OCR מקומי)…");
           }
         }
       });
+      try {
+        await worker.setParameters({
+          tessedit_pageseg_mode: "6",
+          preserve_interword_spaces: "1"
+        });
+      } catch (e) {}
       ocrWorker = worker;
       ocrInitializing = null;
       return worker;
@@ -1048,11 +1147,26 @@
     });
   }
 
-  /* אופציונלי: שימוש ב-OpenAI אם המשתמש הגדיר מפתח מיוזמתו, אחרת 100% Tesseract מקומי */
+  /* קריאה חכמה: Gemini API חינמי (אם הוגדר), או OpenAI (אם הוגדר), וברירת מחדל 100% Tesseract מקומי משופר */
   async function recognizeImageText(fileOrBlob) {
     var processed = await preprocessForOcr(fileOrBlob);
+    var geminiKey = "";
+    var geminiModel = "gemini-2.5-flash";
     var apiKey = "";
-    try { apiKey = (localStorage.getItem(LS_API) || "").trim(); } catch (e) {}
+    try {
+      geminiKey = (localStorage.getItem(LS_GEMINI_KEY) || "").trim();
+      geminiModel = (localStorage.getItem(LS_GEMINI_MODEL) || "gemini-2.5-flash").trim();
+      apiKey = (localStorage.getItem(LS_API) || "").trim();
+    } catch (e) {}
+
+    if (geminiKey) {
+      try {
+        setProgress(true, 35, "מפענח מסמך באמצעות Gemini (" + geminiModel + ")…");
+        return await recognizeWithGemini(processed, geminiKey, geminiModel);
+      } catch (e) {
+        toast("Gemini לא זמין כרגע או חרג ממכסה — עובר ל-OCR מקומי חינמי");
+      }
+    }
 
     if (apiKey && apiKey.startsWith("sk-")) {
       try {
@@ -2418,9 +2532,21 @@
     });
 
     $("saveApiKeyBtn").addEventListener("click", function () {
-      var val = ($("apiKeyInput").value || "").trim();
-      try { localStorage.setItem(LS_API, val); } catch (e) {}
-      toast(val ? "מפתח ה-API נשמר מקומית" : "נשמר מצב OCR מקומי מלא (ללא מפתח חיצוני)");
+      var gKey = ($("geminiKeyInput") ? $("geminiKeyInput").value : "").trim();
+      var gModel = ($("geminiModelSelect") ? $("geminiModelSelect").value : "gemini-2.5-flash").trim();
+      var oKey = ($("apiKeyInput") ? $("apiKeyInput").value : "").trim();
+      try {
+        localStorage.setItem(LS_GEMINI_KEY, gKey);
+        localStorage.setItem(LS_GEMINI_MODEL, gModel);
+        localStorage.setItem(LS_API, oKey);
+      } catch (e) {}
+      if (gKey) {
+        toast("מפתח Gemini (" + gModel + ") נשמר מקומית");
+      } else if (oKey) {
+        toast("מפתח OpenAI נשמר מקומית");
+      } else {
+        toast("נשמר מצב OCR מקומי משופר (100% חינמי וללא מפתח)");
+      }
     });
 
     $("resetAllBtn").addEventListener("click", async function () {
